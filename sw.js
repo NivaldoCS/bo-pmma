@@ -1,7 +1,7 @@
 // GERADO por dev/gerar_sw.mjs — não editar à mão.
 // Cache somente dos arquivos do aplicativo e dos modelos limpos.
 // Nenhum dado de ocorrência passa por aqui: os PDFs são gerados na memória.
-const VERSAO = '29818faa66';
+const VERSAO = 'ef3c92e13e';
 const CACHE = 'pmma-bo-' + VERSAO;
 const ARQUIVOS = [
   "./",
@@ -25,6 +25,7 @@ const ARQUIVOS = [
   "./js/permuta/permuta.js",
   "./js/permuta/tela-permuta.js",
   "./js/telas.js",
+  "./js/tema.js",
   "./js/times.js",
   "./manifest.webmanifest",
   "./templates/bo.pdf",
