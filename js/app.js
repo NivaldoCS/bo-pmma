@@ -15,6 +15,7 @@ const ui = {
   tela: 'inicio', etapa: 1, importTexto: '', analise: null, itensRev: null, pendImport: null,
   abertos: new Set(), fechados: new Set(), modo: 'editavel', resultado: null, salvarAparelho: E.salvarNoAparelhoAtivo(),
   novoRegistro: null, sugestaoHistorico: null, telaAnterior: 'inicio',
+  verEtapas: false, verRascunho: false, naturezas: 1, tema: (window.temaBO && window.temaBO.atual()) || 'escuro',
   salvarPermuta: P.salvarPermutaNoAparelhoAtivo(), permutaResultado: null,
 };
 let pdfPermuta = null; // { blob, url, nome } — só na memória
@@ -74,8 +75,15 @@ function render({ manterRolagem = false } = {}) {
   switch (ui.tela) {
     case 'inicio': {
       const sess = estado && E.ocorrenciaTemDados(estado);
-      const r = E.rascunhoNoAparelho();
-      html = T.telaInicio({ temSessao: sess, resumoSessao: resumoOcorrencia(estado), rascunho: r && !sess ? r : null, resumoRascunho: resumoOcorrencia(r) });
+      const r = sess ? null : E.rascunhoNoAparelho();
+      const base = sess ? estado : (r && E.ocorrenciaTemDados(r) ? r : null);
+      const continuar = base ? {
+        acao: sess ? 'continuar' : 'retomar-rascunho',
+        numero: base.ocorrencia.numeroBo,
+        detalhe: [base.ocorrencia.fatos[0].descricao, base.envolvidos.length ? `${base.envolvidos.length} envolvido(s)` : ''].filter(Boolean).join(' · '),
+        origem: sess ? (ui.salvarAparelho ? 'Salvo neste aparelho' : 'Somente nesta aba') : 'Rascunho salvo neste aparelho',
+      } : null;
+      html = T.telaInicio({ continuar });
       break;
     }
     case 'importar': html = T.telaImportar(ui.importTexto, estado && E.ocorrenciaTemDados(estado)); break;
@@ -86,9 +94,17 @@ function render({ manterRolagem = false } = {}) {
   }
   app.innerHTML = html + T.listasDatalist();
   document.getElementById('nav-etapas').classList.toggle('oculto', ui.tela !== 'etapa');
+  document.getElementById('btn-inicio').hidden = ui.tela === 'inicio';
+  document.getElementById('btn-config').hidden = ui.tela === 'config';
   if (ui.tela === 'etapa') {
-    document.getElementById('btn-anterior').disabled = ui.etapa === 1;
-    document.getElementById('btn-proxima').textContent = ui.etapa === 6 ? 'Início' : 'Próxima →';
+    const ultima = ui.etapa === 6;
+    const ant = document.getElementById('btn-anterior');
+    ant.disabled = ui.etapa === 1;
+    ant.textContent = ultima ? '← Voltar' : '← Anterior';
+    document.getElementById('btn-proxima').textContent = ultima ? 'Gerar BO' : 'Próxima →';
+    const fmt = document.getElementById('rodape-formato');
+    fmt.classList.toggle('oculto', !ultima);
+    if (ultima) fmt.innerHTML = `Formato: <strong>${T.esc(T.nomeFormato(ui.modo))}</strong>`;
   }
   atualizarTopo();
   if (manterRolagem) window.scrollTo(0, y); else window.scrollTo(0, 0);
@@ -172,6 +188,7 @@ app.addEventListener('change', (ev) => {
     ui.salvarAparelho = a.checked;
     E.definirSalvarNoAparelho(a.checked, estado);
     toast(a.checked ? 'Rascunho será salvo neste aparelho automaticamente.' : 'Rascunho removido deste aparelho. Dados ficam só nesta aba.');
+    render({ manterRolagem: true });
   }
 });
 app.addEventListener('toggle', (ev) => {
@@ -206,6 +223,7 @@ app.addEventListener('click', async (ev) => {
   }
   if (d.etapa) { irPara('etapa', { etapa: +d.etapa }); return; }
   if (d.modo) { ui.modo = d.modo; render({ manterRolagem: true }); return; }
+  if (d.tema && b.classList.contains('chip')) { ui.tema = d.tema; if (window.temaBO) window.temaBO.definir(d.tema); render({ manterRolagem: true }); return; }
   if (d.gerar) { await gerar(d.gerar); return; }
   if (d.acao) await acao(d.acao, d, b);
 });
@@ -237,12 +255,29 @@ async function acao(nome, d) {
       if (estado && E.ocorrenciaTemDados(estado) && !confirm('Iniciar uma nova ocorrência vai descartar a ocorrência atual desta sessão' + (ui.salvarAparelho ? ' e o rascunho salvo neste aparelho' : '') + '. Se quiser guardar, exporte o rascunho antes. Continuar?')) return;
       E.apagarOcorrencia();
       if (ui.salvarAparelho) E.definirSalvarNoAparelho(true, null);
-      estado = E.ocorrenciaVazia(prefs); ui.resultado = null; ui.sugestaoHistorico = null;
+      estado = E.ocorrenciaVazia(prefs); ui.resultado = null; ui.sugestaoHistorico = null; novaSessaoUi();
       salvarAgora(); irPara('etapa', { etapa: 1 }); break;
     case 'continuar': irPara('etapa', { etapa: ui.etapa || 1 }); break;
+    case 'ver-etapas': ui.verEtapas = !ui.verEtapas; ui.verRascunho = false; render({ manterRolagem: true }); break;
+    case 'ver-rascunho': ui.verRascunho = !ui.verRascunho; ui.verEtapas = false; render({ manterRolagem: true }); break;
+    case 'add-natureza': {
+      ui.naturezas = Math.min(estado.ocorrencia.fatos.length, T.naturezasVisiveis(estado, ui) + 1);
+      render({ manterRolagem: true });
+      const campos = app.querySelectorAll('[data-bind$=".descricao"][data-bind^="ocorrencia.fatos."]');
+      const ult = campos[ui.naturezas - 1]; if (ult) { ult.scrollIntoView({ block: 'center' }); ult.focus({ preventScroll: true }); }
+      break;
+    }
+    case 'remover-natureza': {
+      const i = +d.indice; const f = estado.ocorrencia.fatos;
+      if ((f[i].descricao || f[i].envolvidos.length) && !confirm(`Remover a natureza ${i + 1}${f[i].descricao ? ` (“${f[i].descricao}”)` : ''}?`)) return;
+      f.splice(i, 1); f.push({ descricao: '', envolvidos: [] });
+      ui.naturezas = Math.max(1, T.naturezasVisiveis(estado, ui) - 1);
+      agendarSalvar(); render({ manterRolagem: true }); break;
+    }
+    case 'corrigir': corrigir(+d.indice); break;
     case 'retomar-rascunho': {
       const r = E.rascunhoNoAparelho();
-      if (r) { estado = r; salvarAgora(); irPara('etapa', { etapa: 1 }); toast('Rascunho retomado.'); }
+      if (r) { estado = r; novaSessaoUi(); salvarAgora(); irPara('etapa', { etapa: 1 }); toast('Rascunho retomado.'); }
       break;
     }
     case 'colar':
@@ -319,6 +354,24 @@ async function acao(nome, d) {
 
 function garantirEstadoParaImport() { /* a ocorrência só é criada ao aplicar */ }
 
+function novaSessaoUi() { ui.naturezas = 1; ui.verEtapas = false; ui.verRascunho = false; ui.etapa = 1; }
+
+// Leva ao campo de uma pendência: abre a etapa e as seções necessárias, rola e destaca.
+function corrigir(k) {
+  const p = calcularPendencias(estado)[k];
+  if (!p) return;
+  for (const sec of p.abrir || []) { ui.abertos.add(sec); ui.fechados.delete(sec); }
+  ui.verEtapas = false; ui.verRascunho = false;
+  irPara('etapa', { etapa: p.etapa });
+  const el = p.alvo && app.querySelector(p.alvo);
+  if (!el) return;
+  const bloco = el.closest('.campo, .pergunta, .linha-data, .marcar, .chips, .acoes') || el;
+  bloco.scrollIntoView({ block: 'center' });
+  bloco.classList.add('destacar-campo');
+  setTimeout(() => bloco.classList.remove('destacar-campo'), 2300);
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && el.type !== 'checkbox') el.focus({ preventScroll: true });
+}
+
 // ------------------------------------------------------------------ importação
 async function analisarImport() {
   const texto = ui.importTexto.trim();
@@ -335,6 +388,7 @@ async function aplicarImport() {
   const imp = await import('./importador.js');
   garantirEstado();
   imp.aplicar(estado, ui.analise, ui.itensRev);
+  novaSessaoUi();
   const sug = ui.analise.sugestoesHistorico.find((s) => s.tipo === 'equipe');
   ui.sugestaoHistorico = sug && estado.relato && /guarni|\bGU\b/i.test(estado.relato) ? sug : null;
   ui.importTexto = '';
@@ -375,7 +429,7 @@ async function abrirJson(arquivo) {
   try {
     const novo = E.importarJson(await arquivo.text());
     if (estado && E.ocorrenciaTemDados(estado) && !confirm('Abrir este rascunho vai substituir a ocorrência atual desta sessão. Continuar?')) return;
-    estado = novo; ui.resultado = null; salvarAgora();
+    estado = novo; ui.resultado = null; novaSessaoUi(); salvarAgora();
     irPara('etapa', { etapa: 1 }); toast('Rascunho aberto.');
   } catch (err) { alert(`Não foi possível abrir o rascunho: ${err.message}`); }
 }
@@ -451,8 +505,30 @@ async function compartilhar() {
 
 // ------------------------------------------------------------------ navegação inferior
 document.getElementById('btn-anterior').addEventListener('click', () => { if (ui.etapa > 1) irPara('etapa', { etapa: ui.etapa - 1 }); });
-document.getElementById('btn-proxima').addEventListener('click', () => { if (ui.etapa < 6) irPara('etapa', { etapa: ui.etapa + 1 }); else irPara('inicio'); });
+document.getElementById('btn-proxima').addEventListener('click', () => {
+  if (ui.etapa < 6) irPara('etapa', { etapa: ui.etapa + 1 });
+  else gerar('bo');
+});
 document.getElementById('btn-inicio').addEventListener('click', () => irPara('inicio'));
+document.getElementById('btn-config').addEventListener('click', () => irPara('config'));
+
+// Teclado virtual: o rodapé fixo sai da frente só quando o teclado realmente ocupa a tela
+// (no iPhone a área visível encolhe e a página não), e o campo em edição é centralizado.
+const toque = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+const editavel = (el) => el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'file', 'button'].includes(el.type)));
+function atualizarTeclado() {
+  const vv = window.visualViewport;
+  const aberto = editavel(document.activeElement) && !!vv && vv.height < window.innerHeight * 0.8;
+  document.body.classList.toggle('teclado-aberto', aberto);
+}
+if (window.visualViewport) window.visualViewport.addEventListener('resize', atualizarTeclado);
+document.addEventListener('focusin', (ev) => {
+  atualizarTeclado();
+  if (!toque || !editavel(ev.target)) return;
+  const alvo = ev.target;
+  setTimeout(() => { atualizarTeclado(); if (document.activeElement === alvo) alvo.scrollIntoView({ block: 'center' }); }, 350);
+});
+document.addEventListener('focusout', () => setTimeout(atualizarTeclado, 120));
 
 window.addEventListener('pagehide', () => { salvarAgora(); if (permuta) P.salvarPermuta(permuta); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') salvarAgora(); });

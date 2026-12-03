@@ -77,32 +77,50 @@ function secao(id, titulo, conteudo, o = {}) {
 }
 const aviso = (tipo, html) => `<div class="aviso ${tipo}">${html}</div>`;
 
+// ------------------------------------------------------------------ ícones (SVG local, sem serviços externos)
+const ICONES = {
+  documento: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  lapis: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  trocar: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
+  pasta: '<path d="M3 7h6l2 2h10v10H3z"/>',
+  continuar: '<path d="M5 12h12M13 7l5 5-5 5"/>',
+  cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+  seta: '<path d="m9 6 6 6-6 6"/>',
+};
+export const icone = (n) => `<svg aria-hidden="true" viewBox="0 0 24 24">${ICONES[n] || ''}</svg>`;
+
 // ------------------------------------------------------------------ início
 export function telaInicio(info) {
-  const cont = info.temSessao ? `<button class="botao-grande continuar" data-acao="continuar">CONTINUAR OCORRÊNCIA<small>${esc(info.resumoSessao)}</small></button>` : '';
-  const rasc = info.rascunho ? `<button class="botao-grande continuar" data-acao="retomar-rascunho">RETOMAR RASCUNHO DESTE APARELHO<small>${esc(info.resumoRascunho)}</small></button>` : '';
+  const cont = info.continuar
+    ? `<button class="acao-card continuar" data-acao="${info.continuar.acao}">
+        <span class="icone">${icone('continuar')}</span>
+        <span class="texto"><strong>Continuar BO</strong><small>${esc(info.continuar.numero ? `BO nº ${info.continuar.numero}` : 'BO sem número informado')}${info.continuar.detalhe ? ` · ${esc(info.continuar.detalhe)}` : ''}</small><small>${esc(info.continuar.origem)}</small></span>
+        ${icone('seta')}</button>` : '';
   return `
-  <h1>Boletim de Ocorrência</h1>
+  <h1 class="sr">Boletim de Ocorrência</h1>
   <div class="inicio">
-    <button class="botao-grande primario" data-acao="ir-importar">COLAR RELATÓRIO DO WHATSAPP<small>O texto é lido aqui no aparelho, sem internet.</small></button>
-    <button class="botao-grande secundario" data-acao="nova">NOVA OCORRÊNCIA<small>Formulário vazio, em etapas.</small></button>
-    <button class="botao-grande secundario" data-acao="ir-permuta">PERMUTA DE SERVIÇO<small>Solicitação de troca de serviço em PDF.</small></button>
-    ${cont}${rasc}
+    ${cont}
+    <button class="acao-card principal" data-acao="ir-importar">
+      <span class="icone">${icone('documento')}</span>
+      <span class="texto"><strong>Criar BO pelo WhatsApp</strong><small>Cole o relatório e confira os campos preenchidos</small></span>
+      ${icone('seta')}</button>
+    <button class="acao-card" data-acao="nova">
+      <span class="icone">${icone('lapis')}</span>
+      <span class="texto"><strong>Preencher BO manualmente</strong><small>Formulário em 6 etapas</small></span>
+      ${icone('seta')}</button>
+    <div class="acoes-secundarias">
+      <button class="acao-mini" data-acao="ir-permuta">${icone('trocar')}<span>Permuta de serviço</span></button>
+      <label class="acao-mini">${icone('pasta')}<span>Importar rascunho</span><input type="file" accept="application/json,.json" data-arquivo="json" class="sr" aria-label="Importar rascunho (arquivo JSON)"></label>
+    </div>
   </div>
-  <div class="acoes" style="margin-top:1.2rem">
-    <label class="btn pequeno">Abrir rascunho (JSON)<input type="file" accept="application/json,.json" data-arquivo="json" class="sr"></label>
-    <button class="btn pequeno" data-acao="ir-config">Configurações da unidade</button>
-  </div>
-  <div class="cartao suave">
-    <strong>Privacidade:</strong> os dados da ocorrência são processados somente neste aparelho. Nada é enviado pela internet.
-    Por padrão, ficam guardados apenas enquanto esta aba estiver aberta.
-  </div>`;
+  <p class="nota-privacidade">${icone('cadeado')}<span>Os dados são processados só neste aparelho. Nada é enviado pela internet.</span></p>`;
 }
 
 // ------------------------------------------------------------------ importação
 export function telaImportar(texto, temDados) {
   return `
-  <h1>Colar relatório do WhatsApp</h1>
+  <h1>Criar BO pelo WhatsApp</h1>
+  <p class="suave">Cole o relatório. Na próxima tela você confere cada campo antes de aplicar.</p>
   ${temDados ? aviso('info', 'Já existe uma ocorrência em andamento. A nova importação <strong>não apaga</strong> o que foi revisado: valores diferentes aparecem como conflito, desmarcados, para você decidir.') : ''}
   <label class="campo"><span>Relatório</span>
     <textarea data-import="texto" class="historico" rows="12" spellcheck="false" autocomplete="off" placeholder="Cole aqui o relatório copiado do WhatsApp">${esc(texto)}</textarea>
@@ -152,8 +170,35 @@ export function telaRevisao(r, itens, pendencias) {
 // ------------------------------------------------------------------ etapas
 export const NOMES_ETAPAS = ['Ocorrência', 'Local e ambiente', 'Envolvidos', 'Veículos e objetos', 'Histórico e providências', 'EQUIPE e revisão'];
 
-export function barraEtapas(atual) {
-  return `<nav class="etapas" aria-label="Etapas">${NOMES_ETAPAS.map((n, i) => `<button type="button" data-etapa="${i + 1}"${atual === i + 1 ? ' aria-current="step"' : ''}>${i + 1}. ${esc(n)}</button>`).join('')}</nav>`;
+export function progressoEtapas(atual, pendencias) {
+  const pct = Math.round((atual / NOMES_ETAPAS.length) * 100);
+  const salvo = !!UI.salvarAparelho;
+  const faltas = (n) => pendencias.filter((p) => p.etapa === n && p.nivel === 'falta').length;
+  const lista = UI.verEtapas ? `<ol class="lista-etapas" id="lista-etapas">${NOMES_ETAPAS.map((n, i) => {
+    const f = faltas(i + 1);
+    return `<li><button type="button" data-etapa="${i + 1}"${atual === i + 1 ? ' aria-current="step"' : ''}><span class="num">${i + 1}</span><span>${esc(n)}</span>${f ? `<span class="falta">${f} pendente${f > 1 ? 's' : ''}</span>` : ''}</button></li>`;
+  }).join('')}</ol>` : '';
+  const rasc = UI.verRascunho ? `<div class="painel-rascunho" id="painel-rascunho">${painelRascunho()}</div>` : '';
+  return `<section class="progresso" aria-label="Progresso do BO">
+    <div class="progresso-linha">
+      <span class="progresso-texto">Etapa ${atual} de ${NOMES_ETAPAS.length} · <strong>${esc(NOMES_ETAPAS[atual - 1])}</strong></span>
+      <span class="progresso-botoes">
+        <button type="button" class="btn pequeno" data-acao="ver-etapas" aria-expanded="${!!UI.verEtapas}" aria-controls="lista-etapas">Ver etapas</button>
+        <button type="button" class="btn pequeno" data-acao="ver-rascunho" aria-expanded="${!!UI.verRascunho}" aria-controls="painel-rascunho">Rascunho</button>
+      </span>
+    </div>
+    <div class="barra-progresso" role="progressbar" aria-valuemin="1" aria-valuemax="${NOMES_ETAPAS.length}" aria-valuenow="${atual}" aria-label="Etapa ${atual} de ${NOMES_ETAPAS.length}"><i style="width:${pct}%"></i></div>
+    <span class="status-rascunho${salvo ? ' salvo' : ''}" id="status-rascunho"><span class="ponto"></span>${salvo ? 'Salvo neste aparelho' : 'Somente nesta aba'}</span>
+    ${lista}${rasc}
+  </section>`;
+}
+
+/** Quantas naturezas mostrar: no mínimo 1, todas as já preenchidas e as que o usuário acrescentou. */
+export function naturezasVisiveis(est = EST, ui = UI) {
+  const fatos = est.ocorrencia.fatos;
+  let ultima = 0;
+  fatos.forEach((f, i) => { if (f.descricao || f.envolvidos.length) ultima = i + 1; });
+  return Math.min(fatos.length, Math.max(1, ultima, (ui && ui.naturezas) || 1));
 }
 
 function etapa1() {
@@ -176,10 +221,15 @@ function etapa1() {
   ${informado}
   ${datas.map(([k, r]) => `<div class="linha-data">${campo(`${r} — data`, `ocorrencia.datas.${k}.data`, { mascara: 'data' })}${campo('hora', `ocorrencia.datas.${k}.hora`, { mascara: 'hora' })}<button class="btn pequeno" data-acao="agora" data-alvo="${k}" title="Preencher com data e hora atuais" style="margin-bottom:.45rem">Agora</button></div>`).join('')}
   <h2>1 - Fato (natureza)</h2>
-  ${o.fatos.map((f, i) => `<div class="cartao">${campo(`Descrição ${i + 1}`, `ocorrencia.fatos.${i}.descricao`)}
-    <span class="suave">Envolvido(s) nesta descrição</span>
+  ${o.fatos.slice(0, naturezasVisiveis()).map((f, i) => `<div class="cartao natureza">
+    ${naturezasVisiveis() > 1 ? `<div class="cabecalho-natureza"><strong>Natureza ${i + 1}</strong>${i ? `<button type="button" class="btn perigo pequeno" data-acao="remover-natureza" data-indice="${i}">Remover</button>` : ''}</div>` : ''}
+    ${campo('Natureza do fato', `ocorrencia.fatos.${i}.descricao`, { placeholder: 'Ex.: Furto de motocicleta' })}
+    <span class="suave">Envolvido(s) nesta natureza</span>
     ${EST.envolvidos.length ? `<div class="chips">${EST.envolvidos.map((e) => `<button type="button" class="chip" data-lista="ocorrencia.fatos.${i}.envolvidos" data-valor="${e.uid}" aria-pressed="${f.envolvidos.includes(e.uid)}">E-${e.numero}${e.nome ? ` · ${esc(e.nome.split(' ')[0])}` : ''}</button>`).join('')}</div>` : '<p class="suave">Cadastre envolvidos na etapa 3 para vinculá-los aqui.</p>'}
   </div>`).join('')}
+  ${naturezasVisiveis() < o.fatos.length
+    ? '<button type="button" class="btn" data-acao="add-natureza">+ Adicionar outra natureza</button>'
+    : `<p class="suave">O modelo de BO comporta até ${o.fatos.length} naturezas.</p>`}
   ${secao('info-relatorio', 'Informações do relatório sem campo no BO', `
     <p class="suave">O formulário oficial não tem campo para estes dados. Eles podem ser incluídos, se você quiser, nas “Informações complementares” da folha de continuação (etapa 6).</p>
     <div class="grade duas">
@@ -409,25 +459,41 @@ function etapa6(pendencias) {
     ${marcaBool(`Incluir procedimento adotado informado${o.procedimentoAdotado ? ` (${o.procedimentoAdotado})` : ''}`, 'complemento.incluirProcedimento')}
     ${campo('Texto complementar', 'complemento.texto', { multilinha: true, linhas: 3 })}`, { contagem: [cp.incluirServico, cp.incluirCpu, cp.incluirProcedimento, cp.texto].filter(Boolean).length ? 'incluído' : '' })}
   <h2>Revisão final</h2>
-  ${pendencias.length ? `<ul class="lista-pend">${pendencias.map((p) => `<li class="${p.nivel}"><strong>${nivel[p.nivel]}:</strong> <span>${esc(p.texto)}</span><button class="btn pequeno" data-etapa="${p.etapa}">Etapa ${p.etapa}</button></li>`).join('')}</ul>
-    <p class="suave">As pendências não impedem a geração: campos sem informação ficam em branco.</p>` : aviso('ok', 'Nenhuma pendência encontrada.')}
-  <h2>Gerar documentos</h2>
-  <div class="chips" role="group" aria-label="Formato">
+  ${pendenciasAgrupadas(pendencias)}
+  <h2>Gerar BO</h2>
+  <p class="suave">Gere quando quiser: campos sem informação ficam em branco no PDF.</p>
+  <h3>Formato do PDF</h3>
+  <div class="chips" role="group" aria-label="Formato do PDF">
     <button type="button" class="chip" data-modo="editavel" aria-pressed="${UI.modo === 'editavel'}">PDF editável (campos preenchidos)</button>
     <button type="button" class="chip" data-modo="impressao" aria-pressed="${UI.modo === 'impressao'}">Cópia final para impressão</button>
   </div>
-  <div class="acoes coluna">
-    <button class="btn primario" data-gerar="bo">Gerar BO</button>
-    <button class="btn" data-gerar="fichas">Gerar ficha(s) de envolvido/veículo</button>
-    <button class="btn ouro" data-gerar="conjunto">Gerar conjunto completo da ocorrência</button>
-  </div>
-  <div id="resultado-geracao">${painelResultado(UI.resultado)}</div>
-  <h2>Rascunho</h2>
-  ${painelRascunho()}`;
+  <p class="formato-escolhido">Formato selecionado: <strong>${esc(nomeFormato(UI.modo))}</strong>. Use “Gerar BO” no rodapé.</p>
+  ${secao('outros-docs', 'Outros documentos', `
+    <p class="suave">Mesmo formato selecionado acima.</p>
+    <div class="acoes coluna">
+      <button class="btn" data-gerar="fichas">Fichas de envolvidos e veículos</button>
+      <button class="btn" data-gerar="conjunto">Conjunto completo da ocorrência</button>
+    </div>`)}
+  <div id="resultado-geracao">${painelResultado(UI.resultado)}</div>`;
+}
+
+export const nomeFormato = (modo) => (modo === 'impressao' ? 'Cópia final para impressão' : 'PDF editável');
+
+const NIVEL = { falta: 'Falta', alerta: 'Conferir', info: 'Info' };
+export function pendenciasAgrupadas(pendencias) {
+  if (!pendencias.length) return aviso('ok', 'Nenhuma pendência encontrada.');
+  const grupos = NOMES_ETAPAS.map((nome, i) => [i + 1, nome, pendencias.map((p, k) => ({ ...p, k })).filter((p) => p.etapa === i + 1)]).filter(([, , l]) => l.length);
+  return `${grupos.map(([n, nome, l]) => {
+    const faltas = l.filter((p) => p.nivel === 'falta').length;
+    return secao(`pend-${n}`, `${n}. ${nome}`, `<ul class="lista-pend">${l.map((p) => `<li class="${p.nivel}"><span><span class="nivel">${NIVEL[p.nivel]}</span>${esc(p.texto)}</span><button class="btn pequeno" data-acao="corrigir" data-indice="${p.k}">Corrigir</button></li>`).join('')}</ul>`,
+      { classe: 'grupo-pend', aberta: faltas > 0, contagem: faltas ? `${faltas} falta${faltas > 1 ? 'm' : ''}` : `${l.length} item(ns)` });
+  }).join('')}
+  <p class="suave">As pendências não impedem a geração: campos sem informação ficam em branco.</p>`;
 }
 
 export function painelRascunho() {
   return `
+  <p class="suave">${UI.salvarAparelho ? 'O rascunho está <strong>salvo neste aparelho</strong> e é atualizado automaticamente.' : 'O rascunho está <strong>somente nesta aba</strong>: some ao fechá-la. Para guardar, ative a opção abaixo ou exporte o arquivo.'}</p>
   <label class="marcar"><input type="checkbox" data-acao-check="salvar-aparelho"${UI.salvarAparelho ? ' checked' : ''}>
     <span><strong>Salvar rascunho neste aparelho</strong><br><span class="suave">Salva automaticamente. Qualquer pessoa que usar este mesmo navegador poderá reabri-lo.</span></span></label>
   <div class="acoes">
@@ -459,15 +525,21 @@ export function painelResultado(r) {
 export function telaEtapa(n, pendencias) {
   const corpo = [etapa1, etapa2, etapa3, etapa4, etapa5, () => etapa6(pendencias)][n - 1]();
   const faltam = pendencias.filter((p) => p.etapa === n && p.nivel === 'falta').length;
-  return `${barraEtapas(n)}
-    <h1>${n}. ${esc(NOMES_ETAPAS[n - 1])}${faltam ? ` <span class="selo conflito">${faltam} pendência(s)</span>` : ''}</h1>
+  return `${progressoEtapas(n, pendencias)}
+    <h1>${esc(NOMES_ETAPAS[n - 1])}${faltam ? ` <span class="selo conflito">${faltam} pendência${faltam > 1 ? 's' : ''}</span>` : ''}</h1>
     ${corpo}`;
 }
 
 // ------------------------------------------------------------------ configurações
 export function telaConfig() {
   return `
-  <h1>Configurações da unidade</h1>
+  <h1>Configurações</h1>
+  <h2>Aparência</h2>
+  <div class="escolha-tema" role="group" aria-label="Tema">
+    ${[['claro', 'Claro'], ['escuro', 'Escuro'], ['sistema', 'Sistema']].map(([k, r]) => `<button type="button" class="chip" data-tema="${k}" aria-pressed="${UI.tema === k}">${r}</button>`).join('')}
+  </div>
+  <p class="suave">“Sistema” acompanha o modo claro/escuro do aparelho. A escolha fica guardada neste navegador.</p>
+  <h2>Unidade</h2>
   <p class="suave">Ficam salvas neste navegador, separadas das ocorrências. Servem de valor inicial em novas ocorrências.</p>
   <div class="grade duas">
     ${campo('Unidade policial militar (como sai no formulário)', 'prefs:unidade', { classe: 'inteiro' })}
