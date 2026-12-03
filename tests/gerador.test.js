@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PDFDocument, PDFName } from '../vendor/pdf-lib.esm.min.js';
 import { gerarDocumento } from '../js/pdf/gerador.js';
-import { mapearBO, mapearFicha, planejarFichas, NOMES_BO, NOMES_ENV, nomeArquivo } from '../js/pdf/mapa.js';
+import { mapearBO, mapearFicha, planejarFichas, NOMES_BO, NOMES_ENV, nomeArquivo, complementoBO, logradouroComCoordenadas } from '../js/pdf/mapa.js';
 import * as OP from '../js/opcoes.js';
 import { ocorrenciaVazia, novoEnvolvido, novoVeiculo, novoObjeto, novoPolicial, migrar, exportarJson, importarJson } from '../js/estado.js';
 import { ocorrenciaCompleta } from './ficticio.js';
@@ -164,4 +164,23 @@ test('rascunho JSON: exporta, valida estrutura e versão', () => {
   const m = migrar({ formato: 1, ocorrencia: { numeroBo: 7 }, local: {}, marcas: { a: true, b: 'sim' } });
   assert.equal(m.ocorrencia.numeroBo, '7');
   assert.deepEqual(m.marcas, { a: true });
+});
+
+test('coordenadas entram entre parênteses após o logradouro e não se repetem no complemento', async () => {
+  const e = ocorrenciaCompleta();
+  Object.assign(e.local, { logradouro: 'Rua São Francisco', latitude: '-6.750123', longitude: '-43.020456' });
+  e.complemento.incluirCoordenadas = true; // rascunhos antigos podem ter a opção marcada
+  const m = mapearBO(e);
+  assert.equal(m.campos.local_logradouro, 'Rua São Francisco (-6.750123, -43.020456)');
+  assert.ok(!complementoBO(e).some((t) => /coordenadas/i.test(t)));
+  const r = await gerarDocumento(e, { tipo: 'bo', modo: 'editavel', carregarModelo });
+  const doc = await abrir(r.bytes);
+  // Cabe inteiro no campo LOGRADOURO, sem cortar nem mandar para continuação.
+  assert.equal(doc.getForm().getTextField('BO-local_logradouro').getText(), 'Rua São Francisco (-6.750123, -43.020456)');
+});
+
+test('logradouro sem coordenadas (ou com só uma delas) fica como digitado', () => {
+  assert.equal(logradouroComCoordenadas({ logradouro: 'Rua A', latitude: '', longitude: '' }), 'Rua A');
+  assert.equal(logradouroComCoordenadas({ logradouro: 'Rua A', latitude: '-6.75', longitude: '' }), 'Rua A');
+  assert.equal(logradouroComCoordenadas({ logradouro: '', latitude: '-6.75', longitude: '-43.02' }), '(-6.75, -43.02)');
 });

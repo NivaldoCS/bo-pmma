@@ -73,7 +73,9 @@ O histórico tem contador e indicação da capacidade do campo do PDF. A fonte �
 
 ### Informações sem campo no formulário
 
-Serviço do dia, CPU, nome da EQUIPE, procedimento informado e coordenadas são guardados na ocorrência, mas **não** são colocados no PDF oficial. Na etapa 6 você pode incluí-los, se quiser, em "Informações complementares", que saem na folha de continuação.
+As **coordenadas** (latitude e longitude), quando preenchidas, saem no campo LOGRADOURO, entre parênteses logo depois do endereço — ex.: `Rua São Francisco (-6.750000, -43.020000)`. Se o texto ficar longo, a fonte é reduzida para caber.
+
+Serviço do dia, CPU, nome da EQUIPE e procedimento informado são guardados na ocorrência, mas **não** são colocados no PDF oficial. Na etapa 6 você pode incluí-los, se quiser, em "Informações complementares", que saem na folha de continuação.
 
 ### Rascunhos e privacidade
 
