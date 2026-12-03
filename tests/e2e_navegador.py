@@ -59,7 +59,7 @@ def e2e_permuta(b, url, checar):
     pg.on('dialog', lambda d: d.accept())
     pg.goto(url)
     prefs = {'unidade': 'U', 'municipio': 'Barão de Grajaú', 'uf': 'MA', 'integrantes': [
-        {'posto': 'Sd PM', 'nome': 'Policial Ação Fictício', 'matricula': '012345'},
+        {'posto': 'Sd PM', 'nome': 'Policial Ação Fictício', 'matricula': '0123/2015'},
         {'posto': 'Cb PM', 'nome': 'Policial Conceição Teste', 'matricula': ''}]}
     pg.evaluate("p => { localStorage.setItem('pmmabo.preferencias', JSON.stringify(p)); sessionStorage.setItem('pmmabo.ocorrencia', JSON.stringify({formato:1, ocorrencia:{numeroBo:'777/2026'}, local:{}})); }", prefs)
     pg.reload()
@@ -72,11 +72,12 @@ def e2e_permuta(b, url, checar):
     erro = pg.inner_text('#permuta-resultado')
     checar('não foi gerado' in erro and 'SOLICITANTE: informe o nome' in erro, 'permuta: mensagens claras para dados ausentes')
     pg.select_option('[data-permuta-cadastro="solicitante"]', '0')
-    checar(pg.input_value('[data-bind="permuta:solicitante.numero"]') == '012345', 'permuta: cadastro preenche nº funcional com zero à esquerda')
+    checar(pg.input_value('[data-bind="permuta:solicitante.numero"]') == '0123/2015', 'permuta: cadastro preenche nº funcional com zero à esquerda')
     pg.select_option('[data-permuta-cadastro="substituto"]', '1')
     checar(pg.input_value('[data-bind="permuta:substituto.numero"]') == '', 'permuta: nº funcional ausente no cadastro NÃO é inventado')
     checar(pg.input_value('[data-bind="permuta:substituto.nome"]') == 'Policial Conceição Teste', 'permuta: nome copiado do cadastro')
-    pg.fill('[data-bind="permuta:substituto.numero"]', '0098765')
+    pg.locator('[data-bind="permuta:substituto.numero"]').press_sequentially('04562019')
+    checar(pg.input_value('[data-bind="permuta:substituto.numero"]') == '0456/2019', 'permuta: nº funcional digitado só com números ganha a barra (colocação/ano)')
     pg.fill('[data-bind="permuta:servico.data"]', '20112026')
     checar(pg.input_value('[data-bind="permuta:servico.data"]') == '20/11/2026', 'permuta: máscara de data')
     pg.fill('[data-bind="permuta:servico.inicio"]', '1900')
@@ -85,14 +86,14 @@ def e2e_permuta(b, url, checar):
     pg.fill('[data-bind="permuta:emissao.data"]', '01012027')
     pg.get_by_role('button', name='Gerar PDF').click()
     checar('dia seguinte' in pg.inner_text('#permuta-resultado'), 'permuta: exige confirmação do término no dia seguinte')
-    checar(pg.input_value('[data-bind="permuta:substituto.numero"]') == '0098765', 'permuta: dados preservados após erro')
+    checar(pg.input_value('[data-bind="permuta:substituto.numero"]') == '0456/2019', 'permuta: dados preservados após erro')
     pg.locator('[data-bind="permuta:servico.terminaDiaSeguinte"]').check()
     # nome longo: aviso imediato e abreviação decidida pelo usuário
     pg.fill('[data-bind="permuta:substituto.nome"]', 'Policial Conceição Teste de Albuquerque Sobrinho')
     pg.wait_for_timeout(400)
     checar('não cabe' in pg.inner_text('#permuta-mensagens'), 'permuta: aviso de nome longo antes de gerar')
     pg.locator('summary', has_text='Identificação do substituto no corpo').click()
-    pg.fill('[data-bind="permuta:substitutoTexto"]', 'Cb PM 0098765 Policial C. T. A. S.')
+    pg.fill('[data-bind="permuta:substitutoTexto"]', 'Cb PM 0456/2019 Policial C. T. A. S.')
     pg.wait_for_timeout(400)
     checar('Dados completos' in pg.inner_text('#permuta-mensagens') or 'não cabe' not in pg.inner_text('#permuta-mensagens'), 'permuta: abreviação resolve o espaço')
     pg.get_by_role('button', name='Visualizar documento').click()
@@ -114,12 +115,12 @@ def e2e_permuta(b, url, checar):
     checar(dl.value.suggested_filename == 'Solicitacao_Permuta_2026-11-20.pdf', f'permuta: nome do arquivo ({dl.value.suggested_filename})')
     dl.value.save_as(os.path.join(SAIDA, 'e2e_Solicitacao_Permuta_2026-11-20.pdf'))
     checar(pg.url.rstrip('/') == url.rstrip('/'), 'permuta: URL sem dados')
-    checar(not [m for m in console if re.search(r'Policial|012345|0098765', m)], 'permuta: nada no console')
+    checar(not [m for m in console if re.search(r'Policial|0123/2015|0456/2019', m)], 'permuta: nada no console')
     # rascunho separado
     pg.locator('[data-acao-check="salvar-permuta"]').check()
     pg.wait_for_timeout(400)
     r = pg.evaluate("localStorage.getItem('pmmabo.permutaRascunho')") or ''
-    checar('0098765' in r, 'permuta: rascunho salvo no aparelho quando ativado')
+    checar('0456/2019' in r, 'permuta: rascunho salvo no aparelho quando ativado')
     pg.get_by_role('button', name='Limpar formulário').click()
     checar(pg.evaluate("localStorage.getItem('pmmabo.permutaRascunho')") is None and pg.evaluate("sessionStorage.getItem('pmmabo.permuta')") is None, 'permuta: limpar remove o rascunho da permuta')
     checar('Policial Ação' in (pg.evaluate("localStorage.getItem('pmmabo.preferencias')") or ''), 'permuta: limpar mantém cadastros/configurações')
@@ -132,8 +133,8 @@ def e2e_permuta(b, url, checar):
     checar(not any('Solicitacao' in u or u.startswith('blob:') for u in cache), 'permuta: nenhum PDF preenchido no cache')
     ctx.set_offline(True)
     pg.reload(); pg.get_by_role('button', name=re.compile('Permuta de serviço')).click()
-    for k, v in [('solicitante.posto', 'Sd PM'), ('solicitante.numero', '012345'), ('solicitante.nome', 'Policial Ação Fictício'),
-                 ('substituto.posto', 'Cb PM'), ('substituto.numero', '0098765'), ('substituto.nome', 'Policial Teste'),
+    for k, v in [('solicitante.posto', 'Sd PM'), ('solicitante.numero', '0123/2015'), ('solicitante.nome', 'Policial Ação Fictício'),
+                 ('substituto.posto', 'Cb PM'), ('substituto.numero', '0456/2019'), ('substituto.nome', 'Policial Teste'),
                  ('servico.data', '21112026'), ('servico.inicio', '0700'), ('servico.fim', '1900')]:
         pg.fill(f'[data-bind="permuta:{k}"]', v)
     pg.get_by_role('button', name='Gerar PDF').click()

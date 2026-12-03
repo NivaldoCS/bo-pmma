@@ -173,9 +173,11 @@ export function validar(e, medir, suportado = () => true) {
     exigir(e[k].numero, `${nome}: informe o número de identificação funcional (PM nº).`);
     exigir(e[k].nome, `${nome}: informe o nome completo.`);
     const n = limpa(e[k].numero);
-    if (n && !/^[0-9][0-9.\-/ ]*$/.test(n)) avisos.push(`${nome}: o número funcional tem caracteres além de dígitos, ponto ou hífen. Confira.`);
+    const fmt = /^(\d{1,6})\/(\d{4})$/.exec(n);
     if (pareceCpf(n)) avisos.push(`${nome}: o número informado parece um CPF. O campo é o número de identificação funcional (PM nº).`);
     else if (digitos(n).length >= 10) avisos.push(`${nome}: o número informado é longo (parece telefone ou CPF). Confira se é o número funcional.`);
+    else if (n && !fmt) avisos.push(`${nome}: o nº funcional deve seguir o formato colocação no concurso/ano de inclusão (ex.: 0123/2015). Confira.`);
+    else if (fmt && (+fmt[2] < 1950 || +fmt[2] > new Date().getFullYear())) avisos.push(`${nome}: ano de inclusão ${fmt[2]} fora do esperado. Confira.`);
   }
   const s = limpa(e.solicitante.numero); const t = limpa(e.substituto.numero);
   if (s && s === t) avisos.push('Solicitante e substituto estão com o mesmo número funcional.');

@@ -38,8 +38,16 @@ export const MASCARAS = {
   placa(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7); },
   numero(v) { return dig(v); },
   maiusculas(v) { return String(v || '').toUpperCase(); },
-  // nº de identificação funcional: texto (zeros à esquerda preservados); dígitos, ponto, hífen e barra
-  funcional(v) { return String(v || '').replace(/[^0-9.\-/]/g, '').slice(0, 20); },
+  // nº de identificação funcional (PM nº): COLOCAÇÃO NO CONCURSO / ANO DE INCLUSÃO, ex.: 0123/2015.
+  // Texto, zeros à esquerda preservados. Digitando só números, a barra entra após o 4º dígito;
+  // quem digitar a barra pode usar colocação com outra quantidade de dígitos.
+  funcional(v) {
+    const s = String(v || '');
+    const i = s.indexOf('/');
+    if (i >= 0) return `${dig(s.slice(0, i)).slice(0, 6)}/${dig(s.slice(i + 1)).slice(0, 4)}`;
+    const d = dig(s).slice(0, 8);
+    return d.length > 4 ? `${d.slice(0, 4)}/${d.slice(4)}` : d;
+  },
 };
 
 export function cpfValido(v) {
@@ -67,6 +75,7 @@ export function horaValida(v) { return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v
 export function alertaFormato(tipo, v) {
   if (!v) return '';
   switch (tipo) {
+    case 'funcional': return /^\d{1,6}\/\d{4}$/.test(String(v || '')) ? '' : 'Formato: colocação no concurso/ano de inclusão (ex.: 0123/2015).';
     case 'cpf': return cpfValido(v) ? '' : 'CPF incompleto ou com dígito verificador diferente. Confira (o registro não é bloqueado).';
     case 'cpfcnpj': { const n = dig(v).length; return n === 11 ? (cpfValido(v) ? '' : 'CPF com dígito verificador diferente. Confira.') : (n === 14 ? '' : 'CPF/CNPJ incompleto. Confira.'); }
     case 'data': return dataValida(v) ? '' : 'Data incompleta ou inexistente (dd/mm/aaaa).';
