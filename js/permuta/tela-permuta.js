@@ -31,7 +31,7 @@ function blocoPessoa(E, chave, titulo, prefs) {
   return `<div class="cartao"><h2 style="margin-top:.2rem">${titulo}</h2>${sel}
     <div class="grade duas">
       ${campo(E, 'Posto ou graduação', `${chave}.posto`, { lista: 'dl-postos', autocap: 'words' })}
-      ${campo(E, 'Nº de identificação funcional (PM nº)', `${chave}.numero`, { mascara: 'funcional', inputmode: 'numeric', ajuda: 'Não é CPF nem telefone. Zeros à esquerda são mantidos.' })}
+      ${campo(E, 'Nº de identificação funcional (PM nº)', `${chave}.numero`, { mascara: 'funcional', inputmode: 'numeric', placeholder: '0000/2026', ajuda: 'Colocação no concurso / ano de inclusão. Digite só os números: a barra entra sozinha.' })}
       ${campo(E, 'Nome completo', `${chave}.nome`, { classe: 'inteiro', autocap: 'words' })}
     </div></div>`;
 }

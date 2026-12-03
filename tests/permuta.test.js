@@ -12,8 +12,8 @@ const carregarModelo = async (n) => readFileSync(new URL(`../templates/${n}`, im
 
 export function permutaFicticia(extra = {}) {
   const e = permutaVazia({ municipio: 'Barão de Grajaú', uf: 'MA' });
-  e.solicitante = { posto: 'Sd PM', numero: '012345', nome: 'Ana Conceição Sá' };
-  e.substituto = { posto: 'Cb PM', numero: '0098765', nome: 'João Ação' };
+  e.solicitante = { posto: 'Sd PM', numero: '0123/2015', nome: 'Ana Conceição Sá' };
+  e.substituto = { posto: 'Cb PM', numero: '0456/2019', nome: 'João Ação' };
   e.servico = { data: '20/11/2026', inicio: '07:00', fim: '19:00', terminaDiaSeguinte: false };
   e.emissao = { local: 'Barão de Grajaú - MA', data: '16/11/2026' };
   return Object.assign(e, extra);
@@ -23,9 +23,9 @@ const val = (e) => validar(e, medirTimes, suportadoTimes);
 test('dados completos: sem erros, valores nas áreas certas, zeros à esquerda', () => {
   const r = val(permutaFicticia());
   assert.deepEqual(r.erros, []);
-  assert.equal(r.valores.solicitante_numero, '012345');
+  assert.equal(r.valores.solicitante_numero, '0123/2015');
   assert.equal(r.valores.solicitante_posto, 'Sd', '"PM" não é duplicado antes de "PM nº"');
-  assert.equal(r.valores.substituto, 'Cb PM 0098765 João Ação.');
+  assert.equal(r.valores.substituto, 'Cb PM 0456/2019 João Ação.');
   assert.equal(r.valores.emissao_dia, '16');
   assert.equal(r.valores.emissao_mes, 'novembro');
   assert.equal(r.valores.emissao_ano, '2026');
@@ -70,10 +70,10 @@ test('nomes longos: fonte reduzida até o limite; além disso, erro com orienta�
   e.substituto.nome = 'Maximiliano Bartolomeu Conceição Albuquerque de Sousa Filho';
   r = val(e);
   assert.ok(r.erros.some((x) => /não cabe/.test(x) && /abreviar/.test(x)));
-  e.substitutoTexto = 'Cb PM 0098765 Maximiliano B. Sousa';
+  e.substitutoTexto = 'Cb PM 0456/2019 Maximiliano B. Sousa';
   r = val(e);
   assert.deepEqual(r.erros, []);
-  assert.equal(r.valores.substituto, 'Cb PM 0098765 Maximiliano B. Sousa.');
+  assert.equal(r.valores.substituto, 'Cb PM 0456/2019 Maximiliano B. Sousa.');
 });
 
 test('número funcional não é confundido com CPF/telefone', () => {
@@ -82,6 +82,24 @@ test('número funcional não é confundido com CPF/telefone', () => {
   assert.ok(val(e).avisos.some((x) => /parece um CPF/.test(x)));
   e.substituto.numero = '99988887777';
   assert.ok(val(e).avisos.some((x) => /telefone ou CPF/.test(x)));
+});
+
+test('nº funcional: colocação no concurso / ano de inclusão', async () => {
+  const { MASCARAS } = await import('../js/mascaras.js');
+  const m = MASCARAS.funcional;
+  assert.equal(m('01232015'), '0123/2015', 'barra entra sozinha após o 4º dígito');
+  assert.equal(m('0123'), '0123');
+  assert.equal(m('01232'), '0123/2');
+  assert.equal(m('0123/2015'), '0123/2015');
+  assert.equal(m('12/2019'), '12/2019', 'colocação com menos dígitos, digitando a barra');
+  assert.equal(m('0123/20155'), '0123/2015', 'ano com no máximo 4 dígitos');
+  assert.equal(m('012345678901'), '0123/4567', 'nunca vira CPF/telefone');
+  const e = permutaFicticia();
+  assert.ok(!val(e).avisos.some((x) => /formato|ano de inclusão/.test(x)), 'formato correto sem aviso');
+  e.solicitante.numero = '012345';
+  assert.ok(val(e).avisos.some((x) => /colocação no concurso\/ano de inclusão/.test(x)), 'formato antigo gera aviso (não bloqueia)');
+  e.solicitante.numero = '0123/1890';
+  assert.ok(val(e).avisos.some((x) => /ano de inclusão 1890/.test(x)), 'ano fora do esperado gera aviso');
 });
 
 test('caractere fora da fonte é erro explícito, não omissão', () => {

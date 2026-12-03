@@ -11,7 +11,7 @@ export function contexto(est, prefs, ui) { EST = est; PREFS = prefs; UI = ui; }
 const val = (c) => (c.startsWith('prefs:') ? obter(PREFS, c.slice(6)) : obter(EST, c));
 
 const MODOS_TECLADO = { cpf: 'numeric', cpfcnpj: 'numeric', data: 'numeric', hora: 'numeric', cep: 'numeric', telefone: 'tel', ddd: 'numeric', numero: 'numeric' };
-const DICAS = { cpf: '000.000.000-00', data: 'dd/mm/aaaa', hora: 'hh:mm', cep: '00000-000', telefone: '00000-0000', ddd: '99', placa: 'AAA0A00' };
+const DICAS = { funcional: '0000/2026', cpf: '000.000.000-00', data: 'dd/mm/aaaa', hora: 'hh:mm', cep: '00000-000', telefone: '00000-0000', ddd: '99', placa: 'AAA0A00' };
 
 export function campo(rotulo, caminho, o = {}) {
   const v = val(caminho) ?? '';
@@ -551,7 +551,7 @@ export function telaConfig() {
   <h2>Integrantes da EQUIPE</h2>
   <p class="suave">Cadastre para adicionar com um toque. Não preencha matrícula se não tiver certeza.</p>
   ${(PREFS.integrantes || []).map((p, i) => `<div class="cartao"><div class="grade duas">
-    ${campo('Posto/graduação', `prefs:integrantes.${i}.posto`, { lista: 'dl-postos' })}${campo('Matrícula / nº funcional (PM nº)', `prefs:integrantes.${i}.matricula`, { mascara: 'funcional', inputmode: 'numeric' })}
+    ${campo('Posto/graduação', `prefs:integrantes.${i}.posto`, { lista: 'dl-postos' })}${campo('Nº funcional (PM nº)', `prefs:integrantes.${i}.matricula`, { mascara: 'funcional', inputmode: 'numeric', ajuda: 'Colocação no concurso / ano de inclusão. Ex.: 0123/2015.' })}
     ${campo('Nome', `prefs:integrantes.${i}.nome`, { classe: 'inteiro', autocap: 'words' })}</div>
     <button class="btn perigo pequeno" data-acao="remover-integrante" data-indice="${i}">Remover</button></div>`).join('')}
   <div class="acoes coluna">
