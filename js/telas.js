@@ -84,6 +84,8 @@ const ICONES = {
   trocar: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
   pasta: '<path d="M3 7h6l2 2h10v10H3z"/>',
   continuar: '<path d="M5 12h12M13 7l5 5-5 5"/>',
+  pessoas: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.1c2.6.3 4.5 2.6 4.5 5.4"/>',
+  pilha: '<path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>',
   cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   seta: '<path d="m9 6 6 6-6 6"/>',
 };
@@ -467,14 +469,31 @@ function etapa6(pendencias) {
     <button type="button" class="chip" data-modo="editavel" aria-pressed="${UI.modo === 'editavel'}">PDF editável (campos preenchidos)</button>
     <button type="button" class="chip" data-modo="impressao" aria-pressed="${UI.modo === 'impressao'}">Cópia final para impressão</button>
   </div>
-  <p class="formato-escolhido">Formato selecionado: <strong>${esc(nomeFormato(UI.modo))}</strong>. Use “Gerar BO” no rodapé.</p>
-  ${secao('outros-docs', 'Outros documentos', `
-    <p class="suave">Mesmo formato selecionado acima.</p>
-    <div class="acoes coluna">
-      <button class="btn" data-gerar="fichas">Fichas de envolvidos e veículos</button>
-      <button class="btn" data-gerar="conjunto">Conjunto completo da ocorrência</button>
-    </div>`)}
+  <p class="formato-escolhido">Formato selecionado: <strong>${esc(nomeFormato(UI.modo))}</strong>.</p>
+  <h3>O que gerar</h3>
+  ${botoesGerar()}
   <div id="resultado-geracao">${painelResultado(UI.resultado)}</div>`;
+}
+
+// Rótulos das fichas que sairão: uma por envolvido; veículo sem envolvido vinculado tem ficha própria.
+function rotulosFichas() {
+  const vinculados = new Set(EST.envolvidos.map((e) => e.veiculoUid).filter(Boolean));
+  return [...EST.envolvidos.map((e) => `E-${e.numero}`), ...EST.veiculos.filter((v) => !vinculados.has(v.uid)).map((v) => `V-${v.numero}`)];
+}
+
+function botoesGerar() {
+  const fichas = rotulosFichas();
+  const listaFichas = fichas.length ? `Fichas ${fichas.join(', ')}` : 'Nenhum envolvido ou veículo cadastrado';
+  const botao = (tipo, cor, ic, titulo, desc, desativado = false) => `
+    <button type="button" class="botao-gerar ${cor}" data-gerar="${tipo}"${desativado ? ' disabled' : ''}>
+      <span class="icone">${icone(ic)}</span>
+      <span class="texto"><strong>${titulo}</strong><small>${esc(desc)}</small></span>
+    </button>`;
+  return `<div class="grade-gerar">
+    ${botao('bo', 'cor-bo', 'documento', 'Gerar somente o BO', 'Boletim de ocorrência')}
+    ${botao('fichas', 'cor-fichas', 'pessoas', 'Gerar envolvidos e veículos', listaFichas, !fichas.length)}
+    ${botao('conjunto', 'cor-tudo', 'pilha', 'Gerar tudo', `BO${fichas.length ? ` + ${fichas.length} ficha${fichas.length > 1 ? 's' : ''}` : ''} em um único PDF`)}
+  </div>`;
 }
 
 export const nomeFormato = (modo) => (modo === 'impressao' ? 'Cópia final para impressão' : 'PDF editável');
