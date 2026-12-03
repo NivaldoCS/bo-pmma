@@ -270,9 +270,10 @@ def main():
         pg.locator('.grupo-pend', has_text='Histórico e providências').get_by_role('button', name='Corrigir').first.click()
         checar('Etapa 5 de 6' in pg.inner_text('.progresso'), '“Corrigir” leva à etapa do campo')
         pg.click('[data-acao="ver-etapas"]'); pg.click('[data-etapa="6"]')
-        pg.locator('summary', has_text='Outros documentos').click()
-        for tipo, nome_btn in [('conjunto', 'Conjunto completo da ocorrência'), ('bo', None)]:
-            if nome_btn: pg.get_by_role('button', name=nome_btn).click()
+        checar(pg.locator('.botao-gerar').count() == 3 and pg.locator('[data-gerar="fichas"]').is_visible(), 'três botões de geração visíveis (BO, envolvidos/veículos, tudo)')
+        checar('E-1' in pg.inner_text('[data-gerar="fichas"]'), 'botão de fichas mostra quais fichas sairão')
+        for tipo, nome_btn in [('conjunto', 'Gerar tudo'), ('bo', None)]:
+            if nome_btn: pg.get_by_role('button', name=re.compile(nome_btn)).click()
             else: pg.click('#btn-proxima')
             pg.wait_for_selector('.resultado', timeout=30000)
             with pg.expect_download() as dl:
@@ -285,7 +286,7 @@ def main():
         checar('continuação' in res.lower(), 'resultado informa folha de continuação')
         pg.get_by_role('button', name='Cópia final para impressão').click()
         checar('impressão' in pg.inner_text('#rodape-formato'), 'rodapé acompanha o formato escolhido')
-        pg.get_by_role('button', name='Conjunto completo da ocorrência').click()
+        pg.get_by_role('button', name=re.compile('Gerar tudo')).click()
         pg.wait_for_selector('.resultado >> text=_impressao.pdf', timeout=30000)
         with pg.expect_download() as dl:
             pg.get_by_role('button', name='Baixar PDF').click()
@@ -341,8 +342,7 @@ def main():
         pg.wait_for_selector('.acao-card')
         pg.get_by_role('button', name=re.compile('Continuar BO')).click()
         pg.click('[data-acao="ver-etapas"]'); pg.click('[data-etapa="6"]')
-        pg.locator('summary', has_text='Outros documentos').click()
-        pg.get_by_role('button', name='Fichas de envolvidos e veículos').click()
+        pg.get_by_role('button', name=re.compile('Gerar envolvidos e veículos')).click()
         pg.wait_for_selector('.resultado >> text=FICHAS_001-2026', timeout=30000)
         with pg.expect_download() as dl:
             pg.get_by_role('button', name='Baixar PDF').click()
