@@ -204,8 +204,8 @@ function etapa2() {
     ${campo('CEP', 'local.cep', { mascara: 'cep' })}
     ${campo('Ponto de referência', 'local.referencia', { classe: 'inteiro' })}
   </div>
-  ${secao('coordenadas', 'Coordenadas (sem campo no BO)', `
-    <p class="suave">O BO não tem campo para latitude/longitude. Elas só entram no PDF se você marcar a inclusão nas informações complementares (etapa 6).</p>
+  ${secao('coordenadas', 'Coordenadas (entram junto ao logradouro)', `
+    <p class="suave">No PDF, a latitude e a longitude aparecem entre parênteses logo depois do logradouro. Ex.: Rua São Francisco (-6.750000, -43.020000).</p>
     <div class="grade duas">${campo('Latitude', 'local.latitude', { inputmode: 'decimal', placeholder: '-6.7500' })}${campo('Longitude', 'local.longitude', { inputmode: 'decimal', placeholder: '-43.0200' })}</div>
     <button class="btn pequeno" data-acao="gps">Usar localização deste aparelho</button>
     <p class="suave">A localização é lida pelo navegador e fica somente neste aparelho.</p>`, { contagem: EST.local.latitude ? 'preenchido' : '' })}
@@ -406,9 +406,8 @@ function etapa6(pendencias) {
     <p class="suave">Sem campo no formulário oficial. Só entram no PDF, em folha de continuação identificada, se você marcar.</p>
     ${marcaBool(`Incluir serviço do dia e nome da EQUIPE${o.servicoDia || o.equipeNome ? ` (${[o.servicoDia, o.equipeNome].filter(Boolean).join(' · ')})` : ''}`, 'complemento.incluirServico')}
     ${marcaBool(`Incluir CPU${o.cpu ? ` (${o.cpu})` : ''}`, 'complemento.incluirCpu')}
-    ${marcaBool(`Incluir coordenadas${EST.local.latitude ? ` (${EST.local.latitude}, ${EST.local.longitude})` : ''}`, 'complemento.incluirCoordenadas')}
     ${marcaBool(`Incluir procedimento adotado informado${o.procedimentoAdotado ? ` (${o.procedimentoAdotado})` : ''}`, 'complemento.incluirProcedimento')}
-    ${campo('Texto complementar', 'complemento.texto', { multilinha: true, linhas: 3 })}`, { contagem: [cp.incluirServico, cp.incluirCpu, cp.incluirCoordenadas, cp.incluirProcedimento, cp.texto].filter(Boolean).length ? 'incluído' : '' })}
+    ${campo('Texto complementar', 'complemento.texto', { multilinha: true, linhas: 3 })}`, { contagem: [cp.incluirServico, cp.incluirCpu, cp.incluirProcedimento, cp.texto].filter(Boolean).length ? 'incluído' : '' })}
   <h2>Revisão final</h2>
   ${pendencias.length ? `<ul class="lista-pend">${pendencias.map((p) => `<li class="${p.nivel}"><strong>${nivel[p.nivel]}:</strong> <span>${esc(p.texto)}</span><button class="btn pequeno" data-etapa="${p.etapa}">Etapa ${p.etapa}</button></li>`).join('')}</ul>
     <p class="suave">As pendências não impedem a geração: campos sem informação ficam em branco.</p>` : aviso('ok', 'Nenhuma pendência encontrada.')}

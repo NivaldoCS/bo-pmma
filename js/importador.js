@@ -458,8 +458,8 @@ const ROTULOS_CAMPOS = {
   local_municipio: ['Local: município', 'local.municipio', 'pdf'],
   local_cep: ['Local: CEP', 'local.cep', 'pdf'],
   local_referencia: ['Local: ponto de referência', 'local.referencia', 'pdf'],
-  latitude: ['Latitude', 'local.latitude', 'semCampo'],
-  longitude: ['Longitude', 'local.longitude', 'semCampo'],
+  latitude: ['Latitude (vai junto ao logradouro)', 'local.latitude', 'pdf'],
+  longitude: ['Longitude (vai junto ao logradouro)', 'local.longitude', 'pdf'],
   procedimento: ['Procedimento adotado (informado)', 'ocorrencia.procedimentoAdotado', 'semCampo'],
   historico: ['Histórico → 5-Relato policial', 'relato', 'pdf'],
 };

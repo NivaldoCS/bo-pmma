@@ -71,7 +71,7 @@ export function mapearBO(estado) {
       .map((uid) => estado.envolvidos.find((e) => e.uid === uid))
       .filter(Boolean).map((e) => `E-${e.numero}`).join(', ');
   });
-  c.local_logradouro = linha(l.logradouro);
+  c.local_logradouro = logradouroComCoordenadas(l);
   c.local_numero = linha(l.numero);
   c.local_bairro = linha(l.bairro);
   c.local_municipio = linha(l.municipio);
@@ -113,9 +113,15 @@ export function complementoBO(estado) {
   if (cp.incluirServico && o.equipeNome) itens.push(`Equipe: ${linha(o.equipeNome)}`);
   if (cp.incluirCpu && o.cpu) itens.push(`CPU: ${linha(o.cpu)}`);
   if (cp.incluirProcedimento && o.procedimentoAdotado) itens.push(`Procedimento adotado (informado): ${linha(o.procedimentoAdotado)}`);
-  if (cp.incluirCoordenadas && (l.latitude || l.longitude)) itens.push(`Coordenadas do local: latitude ${linha(l.latitude)}, longitude ${linha(l.longitude)}`);
   if (linha(cp.texto)) itens.push(limpa(cp.texto));
   return itens;
+}
+
+/** Logradouro do local com as coordenadas entre parênteses, quando houver: "Rua X (-6.750000, -43.020000)". */
+export function logradouroComCoordenadas(l) {
+  const lat = linha(l.latitude); const lon = linha(l.longitude);
+  const coord = lat && lon ? `(${lat}, ${lon})` : '';
+  return [linha(l.logradouro), coord].filter(Boolean).join(' ');
 }
 
 function limparVazios(c) {
