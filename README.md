@@ -12,15 +12,18 @@ Site estático para preencher, pelo celular ou pelo computador:
 ## Como usar
 
 1. Abra o site no celular ou no computador.
-2. Escolha **COLAR RELATÓRIO DO WHATSAPP** ou **NOVA OCORRÊNCIA**.
+2. Escolha **Criar BO pelo WhatsApp** ou **Preencher BO manualmente**. Se houver um BO em andamento (nesta aba ou salvo no aparelho), **Continuar BO** aparece primeiro, com o número do boletim.
 3. Na importação, revise o que foi identificado e marque o que deve ser aplicado. Divergências (nomes, datas) e pendências aparecem nessa revisão.
-4. Confira e complete as 6 etapas: Ocorrência · Local e ambiente · Envolvidos · Veículos e objetos · Histórico e providências · EQUIPE e revisão.
-5. Na etapa 6, gere **o BO**, **as fichas** ou **o conjunto completo**, em duas versões: **PDF editável** (com campos) ou **cópia final para impressão** (com os valores incorporados à página).
+4. Confira e complete as 6 etapas: Ocorrência · Local e ambiente · Envolvidos · Veículos e objetos · Histórico e providências · EQUIPE e revisão. O topo mostra “Etapa X de 6”; **Ver etapas** permite pular para qualquer uma, e **Rascunho** mostra se os dados estão “Somente nesta aba” ou “Salvo neste aparelho”.
+5. Na etapa 1, comece com um campo **Natureza do fato** e use **+ Adicionar outra natureza** (até 3, o limite do modelo).
+6. Na etapa 6, as pendências aparecem agrupadas por seção, cada uma com **Corrigir**, que leva direto ao campo. Escolha o formato (**PDF editável** ou **cópia final para impressão**) e toque em **Gerar BO** no rodapé. Fichas de envolvidos e veículos e o conjunto completo ficam em **Outros documentos**. Campos em branco não impedem a geração.
+
+**Aparência:** na engrenagem do topo, escolha **Claro** (melhor sob sol forte), **Escuro** (padrão, para a noite) ou **Sistema** (segue o aparelho). A escolha fica guardada neste navegador.
 
 ## Permuta de serviço
 
-1. Na tela inicial, toque em **PERMUTA DE SERVIÇO**.
-2. Preencha o **solicitante** e o **substituto** (posto ou graduação, nº de identificação funcional, nome completo). Se os policiais estiverem cadastrados em "Configurações da unidade", escolha na lista. O sistema copia só o que está no cadastro: se a matrícula não estiver cadastrada, o campo fica em branco.
+1. Na tela inicial, toque em **Permuta de serviço**.
+2. Preencha o **solicitante** e o **substituto** (posto ou graduação, nº de identificação funcional, nome completo). Se os policiais estiverem cadastrados em "Configurações da unidade", escolha na lista (cadastro na engrenagem do topo). O sistema copia só o que está no cadastro: se a matrícula não estiver cadastrada, o campo fica em branco.
 3. Informe a data do serviço, o horário inicial e o final, o local de emissão (começa com "Barão de Grajaú - MA") e a data de emissão.
 4. Confira a **prévia** em texto e as mensagens. Depois toque em **Visualizar documento** ou **Gerar PDF**.
 5. **Baixe** ou **compartilhe** o PDF e colha as assinaturas: à mão, depois de imprimir, ou pelo Gov.br.
@@ -80,7 +83,7 @@ Serviço do dia, CPU, nome da EQUIPE e procedimento informado são guardados na 
 ### Rascunhos e privacidade
 
 * Por padrão, os dados ficam só na aba aberta (sessionStorage).
-* **Salvar rascunho neste aparelho**: salva automaticamente no navegador (localStorage). Quem usar o mesmo navegador poderá reabrir o rascunho.
+* **Salvar rascunho neste aparelho** (botão **Rascunho**, em qualquer etapa): salva automaticamente no navegador (localStorage). Quem usar o mesmo navegador poderá reabrir o rascunho.
 * **Exportar / importar rascunho (JSON)**: o arquivo é validado pelo tipo e pela versão do formato.
 * **Apagar dados da ocorrência**: remove a ocorrência e o rascunho, mas mantém as configurações da unidade.
 * As configurações da unidade (unidade, pelotão, município e integrantes da EQUIPE) ficam separadas das ocorrências. A configuração inicial é 2º Pelotão / Barão de Grajaú-MA e pode ser editada.
@@ -135,7 +138,7 @@ python3 -m http.server 8080
 | `node --test tests/*.test.js` | Testes do importador, do mapeamento, do gerador e dos rascunhos |
 | `node dev/gerar_exemplos.mjs` | Gera PDFs fictícios em `saida-testes/` |
 | `python3 tests/verificar_pdfs.py` | Reabre os PDFs gerados e confere campos, widgets, aparências, cópia de impressão e elementos fixos (pixel a pixel) |
-| `python3 tests/e2e_navegador.py` | Teste de ponta a ponta no Chromium (BO e permuta: tela de celular, subpasta, download, rascunho, offline) |
+| `python3 tests/e2e_navegador.py` | Teste de ponta a ponta no Chromium (BO e permuta: tela de celular e computador, subpasta, naturezas, pendências, tema, download, rascunho, offline). Para usar um Chrome já instalado: `PW_CHROME=/caminho/do/chrome` |
 | `python3 dev/preparar_permuta.py originais/permuta.pdf` | Recria `templates/permuta.pdf`, `js/permuta/coordenadas.js` e `docs/MAPEAMENTO_PERMUTA.md` a partir do modelo recebido |
 | `node dev/gerar_exemplo_permuta.mjs` | Gera solicitações fictícias em `saida-testes/` |
 | `python3 tests/verificar_permuta.py` | Reabre as permutas geradas: sem campos/senha/restrições, pixels inalterados fora das áreas de preenchimento (inclusive "Autorizo em", comandante e assinaturas), substituto sem invadir a justificativa |

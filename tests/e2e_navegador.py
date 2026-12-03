@@ -63,7 +63,7 @@ def e2e_permuta(b, url, checar):
         {'posto': 'Cb PM', 'nome': 'Policial Conceição Teste', 'matricula': ''}]}
     pg.evaluate("p => { localStorage.setItem('pmmabo.preferencias', JSON.stringify(p)); sessionStorage.setItem('pmmabo.ocorrencia', JSON.stringify({formato:1, ocorrencia:{numeroBo:'777/2026'}, local:{}})); }", prefs)
     pg.reload()
-    pg.get_by_role('button', name=re.compile('PERMUTA DE SERVIÇO')).click()
+    pg.get_by_role('button', name=re.compile('Permuta de serviço')).click()
     pg.wait_for_selector('[data-bind="permuta:solicitante.nome"]')
     checar(pg.locator('input[data-bind*="autoriz" i], input[data-bind*="assinat" i], input[data-bind*="comandante" i]').count() == 0,
            'permuta: nenhum campo para autorização, comandante ou assinaturas')
@@ -131,7 +131,7 @@ def e2e_permuta(b, url, checar):
     checar(any(u.endswith('/templates/permuta.pdf') for u in cache), 'permuta: modelo em branco no cache offline')
     checar(not any('Solicitacao' in u or u.startswith('blob:') for u in cache), 'permuta: nenhum PDF preenchido no cache')
     ctx.set_offline(True)
-    pg.reload(); pg.get_by_role('button', name=re.compile('PERMUTA DE SERVIÇO')).click()
+    pg.reload(); pg.get_by_role('button', name=re.compile('Permuta de serviço')).click()
     for k, v in [('solicitante.posto', 'Sd PM'), ('solicitante.numero', '012345'), ('solicitante.nome', 'Policial Ação Fictício'),
                  ('substituto.posto', 'Cb PM'), ('substituto.numero', '0098765'), ('substituto.nome', 'Policial Teste'),
                  ('servico.data', '21112026'), ('servico.inicio', '0700'), ('servico.fim', '1900')]:
@@ -156,7 +156,7 @@ def main():
         if not cond: falhas.append(msg)
 
     with sync_playwright() as p:
-        b = p.chromium.launch()
+        b = p.chromium.launch(executable_path=os.environ.get('PW_CHROME') or None)
         ctx = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True,
                             has_touch=True, accept_downloads=True, locale='pt-BR')
         pg = ctx.new_page()
@@ -167,7 +167,7 @@ def main():
         pg.on('dialog', lambda d: d.accept())
 
         pg.goto(url)
-        pg.get_by_role('button', name=re.compile('COLAR RELATÓRIO')).click()
+        pg.get_by_role('button', name=re.compile('Criar BO pelo WhatsApp')).click()
         pg.fill('textarea[data-import]', RELATORIO)
         pg.get_by_role('button', name='Analisar relatório').click()
         pg.wait_for_selector('.item-rev')
@@ -181,7 +181,9 @@ def main():
         pg.get_by_role('button', name='Aplicar selecionados e conferir').click()
 
         # etapa 1
-        pg.wait_for_selector('nav.etapas')
+        pg.wait_for_selector('.progresso')
+        checar('Etapa 1 de 6' in pg.inner_text('.progresso'), 'indicador “Etapa 1 de 6” no lugar da faixa de etapas')
+        checar('Somente nesta aba' in pg.inner_text('#status-rascunho'), 'estado do rascunho visível: somente nesta aba')
         checar(pg.input_value('[data-bind="ocorrencia.numeroBo"]') == '001/2026', 'nº BO aplicado')
         checar(pg.input_value('[data-bind="ocorrencia.datas.fato.data"]') == '', 'data do FATO continua vazia após importar')
         pg.get_by_role('button', name='Usar em FATO').click()
@@ -190,6 +192,13 @@ def main():
         checar(pg.input_value('[data-bind="ocorrencia.datas.comunicacao.data"]') == '13/11/2026', 'máscara de data')
         pg.locator('[data-bind="ocorrencia.datas.comunicacao.hora"]').fill('2305')
         pg.get_by_role('button', name='Comunicação de ocorrência policial').click()
+        # naturezas: começa com 1 campo e cresce sob demanda, até o limite do modelo
+        naturezas = '[data-bind^="ocorrencia.fatos."][data-bind$=".descricao"]'
+        checar(pg.locator(naturezas).count() == 1, 'etapa 1 mostra inicialmente um campo “Natureza do fato”')
+        pg.get_by_role('button', name='+ Adicionar outra natureza').click()
+        pg.fill('[data-bind="ocorrencia.fatos.1.descricao"]', 'Receptação (fictício)')
+        pg.locator('[data-lista="ocorrencia.fatos.1.envolvidos"]').first.click()
+        checar(pg.locator('[data-lista="ocorrencia.fatos.1.envolvidos"]').first.get_attribute('aria-pressed') == 'true', 'natureza 2 vinculada ao E-1')
         pg.screenshot(path=f'{SAIDA}/ui_etapa1.png', full_page=True)
 
         # etapa 2
@@ -250,12 +259,20 @@ def main():
 
         # etapa 6
         pg.click('#btn-proxima')
-        pend = pg.inner_text('.lista-pend')
+        checar(pg.inner_text('#btn-proxima') == 'Gerar BO' and 'Voltar' in pg.inner_text('#btn-anterior'), 'última etapa: rodapé com “Voltar” e “Gerar BO”')
+        checar('PDF editável' in pg.inner_text('#rodape-formato'), 'formato selecionado visível no rodapé')
+        pend = pg.inner_text('#app')
         checar('Sem resposta: A Polícia Civil foi acionada?' in pend, 'pergunta SIM/NÃO sem resposta fica pendente (sem “NÃO” automático)')
         checar(pg.locator('[data-bind^="equipe."][data-bind$=".nome"]').count() == 3, 'EQUIPE importada (3 integrantes)')
         pg.screenshot(path=f'{SAIDA}/ui_etapa6.png', full_page=True)
-        for tipo, nome_btn in [('conjunto', 'Gerar conjunto completo da ocorrência'), ('bo', 'Gerar BO')]:
-            pg.get_by_role('button', name=nome_btn).click()
+        checar(pg.locator('.grupo-pend').count() >= 2, 'pendências agrupadas por seção')
+        pg.locator('.grupo-pend', has_text='Histórico e providências').get_by_role('button', name='Corrigir').first.click()
+        checar('Etapa 5 de 6' in pg.inner_text('.progresso'), '“Corrigir” leva à etapa do campo')
+        pg.click('[data-acao="ver-etapas"]'); pg.click('[data-etapa="6"]')
+        pg.locator('summary', has_text='Outros documentos').click()
+        for tipo, nome_btn in [('conjunto', 'Conjunto completo da ocorrência'), ('bo', None)]:
+            if nome_btn: pg.get_by_role('button', name=nome_btn).click()
+            else: pg.click('#btn-proxima')
             pg.wait_for_selector('.resultado', timeout=30000)
             with pg.expect_download() as dl:
                 pg.get_by_role('button', name='Baixar PDF').click()
@@ -266,7 +283,8 @@ def main():
         res = pg.inner_text('.resultado')
         checar('continuação' in res.lower(), 'resultado informa folha de continuação')
         pg.get_by_role('button', name='Cópia final para impressão').click()
-        pg.get_by_role('button', name='Gerar conjunto completo da ocorrência').click()
+        checar('impressão' in pg.inner_text('#rodape-formato'), 'rodapé acompanha o formato escolhido')
+        pg.get_by_role('button', name='Conjunto completo da ocorrência').click()
         pg.wait_for_selector('.resultado >> text=_impressao.pdf', timeout=30000)
         with pg.expect_download() as dl:
             pg.get_by_role('button', name='Baixar PDF').click()
@@ -281,14 +299,18 @@ def main():
         checar(not sensiveis, 'nenhum dado pessoal no console')
 
         # rascunho no aparelho
+        pg.click('[data-acao="ver-rascunho"]')
         pg.locator('[data-acao-check="salvar-aparelho"]').check()
+        checar('Salvo neste aparelho' in pg.inner_text('#status-rascunho'), 'estado do rascunho muda para “Salvo neste aparelho”')
         pg.wait_for_timeout(500)
         ls = pg.evaluate("localStorage.getItem('pmmabo.rascunho')")
         checar(ls and '012.345.678-90' in ls, 'rascunho salvo no aparelho quando ativado')
         pg2 = ctx.new_page()
         pg2.goto(url)
-        checar(pg2.get_by_role('button', name=re.compile('RETOMAR RASCUNHO')).count() == 1, 'outra aba oferece retomar o rascunho')
-        pg2.get_by_role('button', name=re.compile('RETOMAR RASCUNHO')).click()
+        cont = pg2.get_by_role('button', name=re.compile('Continuar BO'))
+        checar(cont.count() == 1 and '001/2026' in cont.inner_text(), 'outra aba oferece “Continuar BO” com o número do boletim')
+        checar(pg2.locator('#btn-inicio').is_hidden(), 'tela inicial sem botão “Início”')
+        cont.click()
         checar(pg2.input_value('[data-bind="ocorrencia.numeroBo"]') == '001/2026', 'rascunho retomado')
         pg2.close()
 
@@ -298,6 +320,14 @@ def main():
         jpath = os.path.join(SAIDA, 'rascunho_teste.json'); dl.value.save_as(jpath)
         dados = json.load(open(jpath, encoding='utf-8'))
         checar(dados['tipo'] == 'pmma-bo-rascunho' and dados['formato'] == 1, 'JSON com tipo e versão do formato')
+        # reabrir rascunho com duas naturezas em outra janela
+        ctx3 = b.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True)
+        pg3 = ctx3.new_page(); pg3.goto(url)
+        pg3.locator('input[data-arquivo="json"]').set_input_files(jpath)
+        pg3.wait_for_selector('.progresso')
+        checar(pg3.locator(naturezas).count() == 2 and pg3.input_value('[data-bind="ocorrencia.fatos.1.descricao"]') == 'Receptação (fictício)', 'rascunho reaberto mostra as 2 naturezas')
+        checar(pg3.locator('[data-lista="ocorrencia.fatos.1.envolvidos"]').first.get_attribute('aria-pressed') == 'true', 'vínculo da natureza 2 com o envolvido preservado')
+        ctx3.close()
 
         # offline
         pg.goto(url)
@@ -307,10 +337,11 @@ def main():
         checar(not any(re.search(r'\.json$', u) and 'rascunho' in u for u in caches), 'nenhum rascunho no cache')
         ctx.set_offline(True)
         pg.reload()
-        pg.wait_for_selector('.botao-grande')
-        pg.get_by_role('button', name=re.compile('CONTINUAR OCORRÊNCIA')).click()
-        pg.click('[data-etapa="6"]')
-        pg.get_by_role('button', name='Gerar ficha(s) de envolvido/veículo').click()
+        pg.wait_for_selector('.acao-card')
+        pg.get_by_role('button', name=re.compile('Continuar BO')).click()
+        pg.click('[data-acao="ver-etapas"]'); pg.click('[data-etapa="6"]')
+        pg.locator('summary', has_text='Outros documentos').click()
+        pg.get_by_role('button', name='Fichas de envolvidos e veículos').click()
         pg.wait_for_selector('.resultado >> text=FICHAS_001-2026', timeout=30000)
         with pg.expect_download() as dl:
             pg.get_by_role('button', name='Baixar PDF').click()
@@ -320,6 +351,7 @@ def main():
 
         # apagar mantém preferências
         pg.evaluate("localStorage.setItem('pmmabo.preferencias', JSON.stringify({unidade:'Unidade teste', integrantes:[]}))")
+        pg.click('[data-acao="ver-rascunho"]')
         pg.get_by_role('button', name='Apagar dados da ocorrência').click()
         checar(pg.evaluate("sessionStorage.getItem('pmmabo.ocorrencia')") is None and pg.evaluate("localStorage.getItem('pmmabo.rascunho')") is None, 'apagar remove ocorrência e rascunho')
         checar('Unidade teste' in (pg.evaluate("localStorage.getItem('pmmabo.preferencias')") or ''), 'apagar mantém preferências da unidade')
@@ -327,8 +359,19 @@ def main():
         # computador (tela larga)
         ctx2 = b.new_context(viewport={'width': 1280, 'height': 900})
         pc = ctx2.new_page(); pc.goto(url)
-        pc.get_by_role('button', name=re.compile('NOVA OCORRÊNCIA')).click()
+        pc.screenshot(path=f'{SAIDA}/ui_computador_inicio.png')
+        pc.get_by_role('button', name=re.compile('Preencher BO manualmente')).click()
         pc.screenshot(path=f'{SAIDA}/ui_computador_etapa1.png')
+        # tema: escolha lembrada entre recargas
+        checar(pc.evaluate("document.documentElement.dataset.tema") == 'escuro', 'tema escuro por padrão')
+        pc.click('#btn-config'); pc.click('.escolha-tema [data-tema="claro"]')
+        pc.reload()
+        checar(pc.evaluate("document.documentElement.dataset.tema") == 'claro', 'tema claro lembrado após recarregar')
+        pc.emulate_media(color_scheme='dark'); pc.click('#btn-config'); pc.click('.escolha-tema [data-tema="sistema"]')
+        checar(pc.evaluate("document.documentElement.dataset.tema") == 'escuro', '“Sistema” segue o aparelho (escuro)')
+        pc.emulate_media(color_scheme='light'); pc.wait_for_timeout(200)
+        checar(pc.evaluate("document.documentElement.dataset.tema") == 'claro', '“Sistema” segue o aparelho (claro)')
+        pc.screenshot(path=f'{SAIDA}/ui_computador_config_claro.png')
         ctx2.close()
         erros = [m for m in console if m.startswith(('error', 'pageerror'))]
         checar(not erros, f'sem erros no console {erros[:3]}')
