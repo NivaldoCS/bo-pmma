@@ -1,7 +1,7 @@
 // GERADO por dev/gerar_sw.mjs — não editar à mão.
 // Cache somente dos arquivos do aplicativo e dos modelos limpos.
 // Nenhum dado de ocorrência passa por aqui: os PDFs são gerados na memória.
-const VERSAO = '5a6212554a';
+const VERSAO = 'ec441a1734';
 const CACHE = 'pmma-bo-' + VERSAO;
 const ARQUIVOS = [
   "./",

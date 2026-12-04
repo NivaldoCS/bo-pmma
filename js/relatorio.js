@@ -1,94 +1,107 @@
-// Relatório de ocorrência no padrão do WhatsApp, gerado a partir dos dados do BO.
-// Usa os mesmos rótulos que o importador reconhece, então o texto pode ser importado de volta.
-// Só monta texto: nada é enviado. Linhas sem informação são omitidas.
+// Relatório de ocorrência no modelo usado no WhatsApp pelo 2º Pelotão (35º BPM).
+// Cabeçalho e rodapé vêm das configurações (os nomes do comando mudam com o tempo).
+// O texto segue o modelo do grupo e pode ser importado de volta pelo "Criar BO pelo WhatsApp".
+// Só monta texto: nada é enviado.
 
-const ROTULO_PESSOA = { ofendido: 'Vítima', autor_do_fato: 'Acusado', testemunha: 'Testemunha', comunicante: 'Comunicante', a_apurar: 'Envolvido' };
-const ORDEM_PESSOA = ['ofendido', 'autor_do_fato', 'comunicante', 'testemunha', 'a_apurar'];
+export const CABECALHO_PADRAO = [
+  '*POLICIA MILITAR DO MARANHÃO*',
+  '*Cmt Geral PMMA* *Cel QOEPM Wallace*',
+  '*Sub Cmt Geral*Cel QOEPM Márcio Silva*',
+  '*CPA/I-9*Ten. Cel QOEPM Sousa*',
+  '*35º BPM Ten Cel Fernando Lustosa*',
+  ' *2 pel BARÃO DE GRAJAÚ*',
+].join('\n');
+export const RODAPE_PADRAO = ['*CPAI/9 - Guardião do Leste Maranhense*', '*PMMA - 190 anos atendendo você*'].join('\n');
+
 const OBJETO = { 1: 'apreendido', 2: 'furtado', 3: 'roubado', 4: 'perdido', 5: 'encontrado', 6: 'recuperado' };
+// mesmo critério do importador para reconhecer uma linha de endereço dentro do bloco da pessoa
+const PARECE_ENDERECO = /^(RUA|R\.|AVENIDA|AV\.?|TRAVESSA|TV\.?|POVOADO|RODOVIA|ESTRADA|PRA[CÇ]A|ALAMEDA|S[IÍ]TIO|FAZENDA|LOTEAMENTO|QUADRA|QD\.?|VILA|CONJUNTO|RESIDENCIAL|ZONA RURAL|BR[- ]?\d|MA[- ]?\d)\b|\bbairro\b/i;
 
 const t = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const juntar = (lista, sep = ', ') => lista.map(t).filter(Boolean).join(sep);
+const semPM = (posto) => t(posto).replace(/\s+PM$/i, '');
+const numero = (n) => (/^s\/?n$/i.test(t(n)) ? 's/n' : `nº ${t(n)}`);
 
-function cabecalho(unidade) {
-  const partes = t(unidade).split(/\s+-\s+/).filter(Boolean);
-  const base = partes.slice(0, 2).join(' - ') || 'PMMA';
-  return `🚨 *${base.toUpperCase()}* 🚨`;
-}
-
-function endereco(r) {
+function enderecoPessoa(r, uf) {
   if (!r) return '';
   const rua = juntar([r.tipoLogradouro, r.logradouro], ' ');
-  return juntar([rua, r.numero && `nº ${t(r.numero)}`, r.complemento, r.bairro, juntar([r.municipio, r.estado], '/')]);
+  const cidade = juntar([r.municipio, r.estado || (r.municipio ? uf : '')], ' ');
+  return juntar([rua, t(r.numero) && numero(r.numero), r.complemento, r.bairro && `bairro ${t(r.bairro)}`, cidade]);
 }
 
-function telefone(r) {
-  if (!r || !t(r.telNumero)) return '';
-  return juntar([r.telDdd && `(${t(r.telDdd)})`, r.telNumero], ' ');
+/** Bloco da pessoa no modelo: NOME ⏎ CPF ⏎ nascimento ⏎ endereço (⏎ telefone). */
+export function blocoPessoa(e, uf = '') {
+  const L = [t(e.nome) || `E-${e.numero} (nome não informado)`];
+  if (t(e.alcunha)) L[0] += ` (vulgo ${t(e.alcunha)})`;
+  if (t(e.cpf)) L.push(`CPF: ${t(e.cpf)}`);
+  if (t(e.nascimento)) L.push(t(e.nascimento));
+  const end = enderecoPessoa(e.res, uf);
+  if (end) L.push(PARECE_ENDERECO.test(end) ? end : `Endereço: ${end}`);
+  if (t(e.res && e.res.telNumero)) L.push(`Tel.: ${juntar([e.res.telDdd && `(${t(e.res.telDdd)})`, e.res.telNumero], ' ')}`);
+  return L.join('\n');
 }
 
-export function linhaPessoa(e) {
-  const partes = [t(e.nome) || `E-${e.numero} (nome não informado)`];
-  if (t(e.alcunha)) partes.push(`vulgo ${t(e.alcunha)}`);
-  if (t(e.cpf)) partes.push(`CPF ${t(e.cpf)}`);
-  if (t(e.rg)) partes.push(`RG ${t(e.rg)}`);
-  if (t(e.nascimento)) partes.push(`nasc. ${t(e.nascimento)}`);
-  if (t(e.nomeMae)) partes.push(`mãe: ${t(e.nomeMae)}`);
-  const end = endereco(e.res);
-  if (end) partes.push(`endereço: ${end}`);
-  const tel = telefone(e.res);
-  if (tel) partes.push(`tel. ${tel}`);
-  return partes.join(', ');
-}
-
-function rotuloPessoa(e) {
-  const p = ORDEM_PESSOA.find((k) => (e.participacao || []).includes(k));
-  if (p) return ROTULO_PESSOA[p];
-  if ((e.acidente || []).includes('vitima')) return 'Vítima';
-  return 'Envolvido';
+function grupoPessoa(e) {
+  const p = e.participacao || []; const a = e.acidente || [];
+  if (p.includes('ofendido') || a.includes('vitima')) return 'VÍTIMA';
+  if (p.includes('autor_do_fato')) return 'ACUSADO';
+  if (p.includes('comunicante')) return 'COMUNICANTE';
+  if (p.includes('testemunha')) return 'TESTEMUNHA';
+  return 'ENVOLVIDO';
 }
 
 function linhaVeiculo(v) {
   return juntar([v.marcaModelo, v.especie, v.placa && `placa ${t(v.placa)}`, v.cor && `cor ${t(v.cor)}`, v.ano && `ano ${t(v.ano)}`]);
 }
-
 function linhaObjeto(o) {
   return juntar([juntar([o.quantidade, o.descricao], ' '), OBJETO[o.participacao] && `(${OBJETO[o.participacao]})`], ' ');
 }
 
-/** Monta o relatório. `prefs` dá a unidade quando a ocorrência não tiver. */
+/** Monta o relatório no modelo do grupo. `prefs` traz cabeçalho, rodapé e UF. */
 export function gerarRelatorioWhatsApp(estado, prefs = {}) {
   const o = estado.ocorrencia; const l = estado.local;
-  const L = [];
-  const add = (rotulo, valor) => { const v = t(valor); if (v) L.push(`*${rotulo}:* ${v}`); };
+  const uf = t(prefs.uf) || 'MA';
+  const blocos = [];
+  const cab = String(prefs.relatorioCabecalho ?? CABECALHO_PADRAO).replace(/\s+$/, '');
+  if (cab.trim()) blocos.push(cab);
 
-  L.push(cabecalho(o.unidade || prefs.unidade));
-  add('SERVIÇO DO DIA', o.servicoDia);
-  add('CPU DO BPM', o.cpu);
-  add('TÍTULO DA OCORRÊNCIA', juntar(o.fatos.map((f) => f.descricao), ' / ') || o.tituloImportado);
+  blocos.push(`*SERVIÇO DO DIA:* ${t(o.servicoDia)}`.trimEnd());
+  blocos.push(`*CPU DO BPM:* ${t(o.cpu)}`.trimEnd());
+  blocos.push(`*TÍTULO DA OCORRÊNCIA:* ${juntar(o.fatos.map((f) => f.descricao), ' / ') || t(o.tituloImportado)}`.trimEnd());
 
-  const equipe = estado.equipe.map((p) => juntar([p.posto, p.nome], ' ')).filter(Boolean);
-  if (t(o.equipeNome) || equipe.length) {
-    L.push(`*EQUIPE:* ${t(o.equipeNome)}`.trimEnd());
-    equipe.forEach((x) => L.push(x));
+  const equipe = estado.equipe.map((p) => juntar([semPM(p.posto), p.nome], ' ')).filter(Boolean);
+  blocos.push([`*EQUIPE:* ${t(o.equipeNome)}`.trimEnd(), ...equipe].join('\n'));
+
+  const fato = o.datas.fato;
+  const cidade = t(l.municipio) ? `${t(l.municipio)} ${uf}` : '';
+  const local = juntar([l.logradouro, t(l.numero) && numero(l.numero), l.bairro && `bairro ${t(l.bairro)}`, cidade]);
+  const dados = [
+    `*B.O*: ${t(o.numeroBo)}`.trimEnd(),
+    `*DATA:* ${t(fato.data || o.dataInformada)}`.trimEnd(),
+    `*HORA:* ${t(fato.hora || o.horaInformada)}`.trimEnd(),
+    `*LOCAL:* ${local ? `${local}.` : ''}`.trimEnd(),
+  ];
+  if (t(l.referencia)) dados.push(`*PONTO DE REFERÊNCIA:* ${t(l.referencia)}`);
+  dados.push('*COORDENADAS:*');
+  if (t(l.latitude) && t(l.longitude)) dados.push(`Lat: ${t(l.latitude)} Long: ${t(l.longitude)}`);
+  blocos.push(dados.join('\n'));
+
+  blocos.push(['*PROCEDIMENTO ADOTADO:*', t(o.procedimentoAdotado)].filter(Boolean).join('\n'));
+
+  const grupos = { VÍTIMA: [], ACUSADO: [], COMUNICANTE: [], TESTEMUNHA: [], ENVOLVIDO: [] };
+  for (const e of estado.envolvidos) grupos[grupoPessoa(e)].push(blocoPessoa(e, uf));
+  for (const [rotulo, lista] of Object.entries(grupos)) {
+    // VÍTIMA e ACUSADO aparecem sempre (como no modelo); os demais só quando houver
+    if (!lista.length && !['VÍTIMA', 'ACUSADO'].includes(rotulo)) continue;
+    blocos.push([`*${rotulo}:*`, lista.join('\n\n')].filter(Boolean).join('\n'));
   }
 
-  add('B.O', o.numeroBo);
-  const fato = o.datas.fato;
-  add('DATA', fato.data || o.dataInformada);
-  add('HORA', fato.hora || o.horaInformada);
-  const local = juntar([l.logradouro, l.numero && `nº ${t(l.numero)}`, l.bairro && `bairro ${t(l.bairro)}`, l.municipio]);
-  add('LOCAL', local && `${local}.`);
-  add('PONTO DE REFERÊNCIA', l.referencia);
-  if (t(l.latitude) && t(l.longitude)) add('COORDENADAS', `${t(l.latitude)}, ${t(l.longitude)}`);
-  add('PROCEDIMENTO ADOTADO', o.procedimentoAdotado);
-
-  for (const e of estado.envolvidos) add(rotuloPessoa(e), linhaPessoa(e));
-
-  estado.veiculos.forEach((v) => add('VEÍCULO', linhaVeiculo(v)));
+  const veiculos = estado.veiculos.map(linhaVeiculo).filter(Boolean);
+  if (veiculos.length) blocos.push(veiculos.map((v) => `*VEÍCULO:* ${v}`).join('\n'));
   const objetos = estado.objetos.map(linhaObjeto).filter(Boolean);
-  if (objetos.length) { L.push('*OBJETOS:*'); objetos.forEach((x) => L.push(`- ${x}`)); }
+  if (objetos.length) blocos.push(['*OBJETOS:*', ...objetos.map((x) => `- ${x}`)].join('\n'));
 
-  const historico = String(estado.relato || '').trim();
-  L.push(`*HISTÓRICO:* ${historico}`.trimEnd());
-  return L.join('\n');
+  const rod = String(prefs.relatorioRodape ?? RODAPE_PADRAO).trim();
+  blocos.push(['*HISTÓRICO:*', String(estado.relato || '').trim(), rod].filter(Boolean).join('\n'));
+  return blocos.join('\n\n');
 }

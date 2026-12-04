@@ -497,7 +497,7 @@ function botoesGerar() {
     ${botao('conjunto', 'cor-tudo', 'pilha', 'Gerar tudo', `BO${fichas.length ? ` + ${fichas.length} ficha${fichas.length > 1 ? 's' : ''}` : ''} em um único PDF`)}
     <button type="button" class="botao-gerar cor-zap" data-acao="gerar-relatorio" aria-expanded="${!!UI.mostrarRelatorio}" aria-controls="painel-relatorio">
       <span class="icone">${icone('conversa')}</span>
-      <span class="texto"><strong>Gerar relatório do WhatsApp</strong><small>Texto no padrão do grupo, para copiar ou compartilhar</small></span>
+      <span class="texto"><strong>Gerar relatório do WhatsApp</strong><small>No modelo do grupo, para copiar ou compartilhar</small></span>
     </button>
   </div>
   ${UI.mostrarRelatorio ? painelRelatorio() : ''}`;
@@ -507,7 +507,7 @@ function painelRelatorio() {
   const texto = gerarRelatorioWhatsApp(EST, PREFS);
   return `<div class="cartao painel-relatorio" id="painel-relatorio">
     <h3>Relatório do WhatsApp</h3>
-    <p class="suave">Gerado com os dados atuais do BO. Você pode ajustar o texto aqui antes de copiar; o ajuste não altera o BO.</p>
+    <p class="suave">No modelo do grupo, com os dados atuais do BO. Você pode ajustar o texto aqui antes de copiar; o ajuste não altera o BO. Cabeçalho e rodapé ficam na engrenagem (Configurações).</p>
     <label class="campo"><span>Texto do relatório</span>
       <textarea id="texto-relatorio" class="historico" rows="14" spellcheck="false" autocomplete="off">${esc(texto)}</textarea></label>
     <div class="acoes">
@@ -589,6 +589,10 @@ export function telaConfig() {
     ${campo('UF', 'prefs:uf', { mascara: 'uf' })}
     ${campo('CEP padrão', 'prefs:cep', { mascara: 'cep' })}
   </div>
+  <h2>Relatório do WhatsApp</h2>
+  <p class="suave">Cabeçalho e rodapé usados em “Gerar relatório do WhatsApp”. Atualize quando mudar o comando. A formatação do WhatsApp (*negrito*) é mantida.</p>
+  ${campo('Cabeçalho (comando e unidade)', 'prefs:relatorioCabecalho', { multilinha: true, linhas: 6, autocap: 'none' })}
+  ${campo('Rodapé', 'prefs:relatorioRodape', { multilinha: true, linhas: 2, autocap: 'none' })}
   <h2>Integrantes da EQUIPE</h2>
   <p class="suave">Cadastre para adicionar com um toque. Não preencha matrícula se não tiver certeza.</p>
   ${(PREFS.integrantes || []).map((p, i) => `<div class="cartao"><div class="grade duas">

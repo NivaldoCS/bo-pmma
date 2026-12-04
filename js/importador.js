@@ -188,7 +188,7 @@ function analisarLocal(valor, municipiosConhecidos) {
     if (b) { r.bairro = b[1].trim(); continue; }
     const n = p.match(/^(?:n[º°o.]?\s*|n[uú]mero\s*)(\d+[A-Za-z]?|s\/?n)$/i) || p.match(/^(\d+[A-Za-z]?|s\/n)$/i);
     if (n) { r.numero = n[1].toUpperCase() === 'SN' ? 'S/N' : n[1].toUpperCase(); continue; }
-    const conhecido = (municipiosConhecidos || []).find((m) => chave(m) === chave(p.replace(/\s*[-/]\s*MA$/i, '')));
+    const conhecido = (municipiosConhecidos || []).find((m) => chave(m) === chave(p.replace(/\s*[-/ ]\s*MA$/i, '')));
     if (conhecido) { r.municipio = conhecido; continue; }
     resto.push(p);
   }
@@ -212,6 +212,8 @@ function analisarCoordenadas(texto) {
   const t = String(texto || '');
   const url = t.match(/[@=](-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/);
   if (url) return { latitude: url[1], longitude: url[2] };
+  const rot = t.match(/lat\w*\.?\s*:?\s*(-?\d{1,2}[.,]\d+)[\s,;/]*(?:long|lng|lon)\w*\.?\s*:?\s*(-?\d{1,3}[.,]\d+)/i);
+  if (rot) return { latitude: rot[1].replace(',', '.'), longitude: rot[2].replace(',', '.') };
   const par = t.match(/(-?\d{1,2}[.,]\d{3,})\s*[,;/ ]\s*(-?\d{1,3}[.,]\d{3,})/);
   if (par) return { latitude: par[1].replace(',', '.'), longitude: par[2].replace(',', '.') };
   return null;
@@ -247,8 +249,42 @@ function variantesDeNome(nome, texto) {
   return achados;
 }
 
+// rótulos cujo valor pode vir na linha de baixo
+const CAMPOS_LINHA_SEGUINTE = new Set(['procedimento', 'titulo', 'cpu', 'servicoDia', 'numeroBo', 'data', 'hora', 'dataHora', 'local', 'bairro', 'municipio', 'cep', 'referencia', 'coordenadas']);
+const ROTULO_PADRAO = { titulo: 'TITULO', cpu: 'CPU', servicoDia: 'SERVICO DO DIA', numeroBo: 'BO', data: 'DATA', hora: 'HORA', dataHora: 'DATA/HORA', local: 'LOCAL', bairro: 'BAIRRO', municipio: 'MUNICIPIO', cep: 'CEP', referencia: 'REFERENCIA', coordenadas: 'COORDENADAS' };
+// linhas do comando no cabeçalho ("Cmt Geral PMMA Cel QOEPM ...", "35º BPM Ten Cel ...")
+const CABECALHO = /POL[IÍ]CIA MILITAR|\bPMMA\b|\bBPM\b|\bPEL\b|PELOT[AÃ]O|\bCPA\b|\bCIA\b|BATALH[AÃ]O|DESTACAMENTO/i;
+const COMANDO = /\b(CMT|COMANDANTE|QOEPM|QOPM|CEL|TEN\.?\s*CEL|MAJ|CAP)\b/i;
+const RODAPE = /^(CPA\s*I?\s*[/\-]?\s*\d+\b.*|.*GUARDI[AÃ]O DO LESTE.*|PMMA\s*[-–]\s*\d+\s*ANOS.*)$/i;
+const RE_ENDERECO = /^(RUA|R\.|AVENIDA|AV\.?|TRAVESSA|TV\.?|POVOADO|RODOVIA|ESTRADA|PRA[CÇ]A|ALAMEDA|S[IÍ]TIO|FAZENDA|LOTEAMENTO|QUADRA|QD\.?|VILA|CONJUNTO|RESIDENCIAL|ZONA RURAL|BR[- ]?\d|MA[- ]?\d)\b|\bbairro\b/i;
+
+// Completa a pessoa do bloco com uma linha solta (CPF, nascimento, endereço, telefone). Devolve false se a linha for outra pessoa.
+function completarPessoa(p, l) {
+  const so = l.replace(/^[-–•]\s*/, '').trim();
+  const cpf = extrairCpf(so);
+  if (cpf && so.replace(/\b(?:cpf)?\s*:?\s*\d{3}\.?\d{3}\.?\d{3}\s*[-.]?\s*\d{2}\b/i, '').trim() === '') { if (!p.cpf) { p.cpf = cpf; return true; } return false; }
+  if (/^\d{1,2}[/.\-]\d{1,2}[/.\-]\d{2,4}$/.test(so)) { if (!p.nascimento) { p.nascimento = normalizarData(so); return true; } return false; }
+  if (RE_ENDERECO.test(so)) { p.endereco = p.endereco ? `${p.endereco}; ${so}` : so; return true; }
+  if (/^(?:tel(?:efone)?|fone|cel(?:ular)?|contato)?\.?\s*:?\s*\(?\d{2}\)?\s*9?\d{4}[-\s]?\d{4}$/i.test(so)) { p.telefone = so.replace(/^\D+(?=\()/, ''); return true; }
+  return false;
+}
+
+// "Lat: 6.75 Long: -43.02" no Maranhão: latitude sem o sinal negativo é corrigida (com aviso para conferir).
+function corrigirSinalCoordenadas(r) {
+  const lat = parseFloat(r.campos.latitude); const lon = parseFloat(r.campos.longitude);
+  if (Number.isNaN(lat) || Number.isNaN(lon)) return;
+  const lonBrasil = lon <= -34 && lon >= -74;
+  if (lonBrasil && lat > 5.3 && lat <= 34) {
+    r.avisos.push(`Latitude ${r.campos.latitude} veio sem sinal negativo; corrigida para -${r.campos.latitude} (no Maranhão a latitude é Sul). Confira.`);
+    r.campos.latitude = `-${r.campos.latitude}`;
+  } else if (lat < 0 && lat >= -34 && lon >= 34 && lon <= 74) {
+    r.avisos.push(`Longitude ${r.campos.longitude} veio sem sinal negativo; corrigida para -${r.campos.longitude} (no Brasil a longitude é Oeste). Confira.`);
+    r.campos.longitude = `-${r.campos.longitude}`;
+  }
+}
+
 // ------------------------------------------------------------------ análise principal
-export function analisar(textoOriginal, { municipiosConhecidos = [] } = {}) {
+export function analisar(textoOriginal, { municipiosConhecidos = [], rodape = '' } = {}) {
   const r = {
     textoOriginal,
     campos: {},           // chave -> valor
@@ -263,12 +299,21 @@ export function analisar(textoOriginal, { municipiosConhecidos = [] } = {}) {
     naoReconhecido: [],
   };
   const linhas = String(textoOriginal || '').replace(/\r\n?/g, '\n').split('\n');
-  let modo = null; // 'equipe' | 'historico' | 'pessoa' | 'objetos' | 'veiculo'
+  let modo = null; // 'equipe' | 'historico' | 'pessoa' | 'objetos' | 'veiculo' | 'valor'
   let pessoaAtual = null; let papelAtual = null;
+  let campoPendente = null; // rótulo sem valor cujo conteúdo vem na linha seguinte (ex.: "PROCEDIMENTO ADOTADO:" ⏎ "FLAGRANTE")
+  let viuCampo = false;     // antes do 1º rótulo, linhas soltas são o cabeçalho do relatório (comando, unidade)
   const historico = [];
+  const cabecalho = [];
   let houveFormatacao = false;
 
   const fecharPessoa = () => { pessoaAtual = null; };
+  const liberarPendente = (proximoTipo) => {
+    if (!campoPendente) return;
+    const coord = campoPendente.tipo === 'coordenadas' && ['latitude', 'longitude'].includes(proximoTipo);
+    if (!coord) r.vazios.push(campoPendente.rotulo);
+    campoPendente = null;
+  };
 
   for (let i = 0; i < linhas.length; i++) {
     const cru = linhas[i];
@@ -276,10 +321,12 @@ export function analisar(textoOriginal, { municipiosConhecidos = [] } = {}) {
     const l = limparLinha(cru);
     if (!l) {
       if (modo === 'historico') historico.push('');
-      else if (modo === 'equipe' || modo === 'pessoa' || modo === 'objetos') { modo = null; fecharPessoa(); }
+      else if (modo === 'pessoa') fecharPessoa(); // linha em branco separa pessoas do mesmo bloco
+      else if (modo === 'equipe' || modo === 'objetos') { modo = null; fecharPessoa(); }
       continue;
     }
     const rot = separarRotulo(l);
+    if (rot && rot.tipo) viuCampo = true;
 
     if (modo === 'historico') {
       if (!rot || !rot.tipo || !ENCERRA_HISTORICO.has(rot.tipo)) { historico.push(l); continue; }
@@ -295,9 +342,11 @@ export function analisar(textoOriginal, { municipiosConhecidos = [] } = {}) {
     }
 
     if (rot && rot.tipo) {
+      liberarPendente(rot.tipo);
       modo = null; fecharPessoa();
       const v = rot.valor;
       const t = rot.tipo;
+      if (!v && CAMPOS_LINHA_SEGUINTE.has(t)) { campoPendente = { tipo: t, rotulo: rot.rotulo }; modo = 'valor'; continue; }
       if (t.startsWith('p:')) {
         papelAtual = { papel: t.slice(2), rotulo: rot.rotulo };
         modo = 'pessoa';
@@ -362,7 +411,11 @@ export function analisar(textoOriginal, { municipiosConhecidos = [] } = {}) {
         case 'municipio': r.campos.local_municipio = v; r.campos.local_municipioIncerto = false; break;
         case 'cep': r.campos.local_cep = v; break;
         case 'referencia': r.campos.local_referencia = v; break;
-        case 'latitude': r.campos.latitude = (v.match(/-?\d+[.,]\d+/) || [v])[0].replace(',', '.'); break;
+        case 'latitude': {
+          const c = analisarCoordenadas(`lat ${v}`);
+          if (c) { r.campos.latitude = c.latitude; r.campos.longitude = c.longitude; } else r.campos.latitude = (v.match(/-?\d+[.,]\d+/) || [v])[0].replace(',', '.');
+          break;
+        }
         case 'longitude': r.campos.longitude = (v.match(/-?\d+[.,]\d+/) || [v])[0].replace(',', '.'); break;
         case 'coordenadas': {
           const c = analisarCoordenadas(v);
@@ -377,23 +430,39 @@ export function analisar(textoOriginal, { municipiosConhecidos = [] } = {}) {
     }
 
     // linhas sem rótulo
+    if (modo === 'valor' && campoPendente) {
+      const { tipo } = campoPendente; campoPendente = null; modo = null;
+      i -= 1; linhas[i + 1] = `${tipo === 'procedimento' ? 'PROCEDIMENTO ADOTADO' : ROTULO_PADRAO[tipo]}: ${l}`;
+      continue; // reprocessa a linha como "RÓTULO: valor"
+    }
+    if (!viuCampo) {
+      // cabeçalho sem rótulo: "35º BPM - 2º PELOTÃO" vira unidade; linhas do comando são ignoradas
+      if (/\b\d+\s*[ºo°]?\s*BPM\b/i.test(l) && !COMANDO.test(l) && !r.campos.unidade) {
+        r.campos.unidade = l;
+        const pel = l.match(/\b\d+\s*[ºo°]?\s*(?:PEL(?:OT[AÃ]O)?|CIA)\b[^,;-]*/i);
+        if (pel) r.campos.pelotao = pel[0].trim();
+        continue;
+      }
+      if (COMANDO.test(l) || CABECALHO.test(l)) { cabecalho.push(l); continue; }
+    }
     if (modo === 'equipe') { const p = analisarPolicial(l); if (p) r.integrantes.push(p); continue; }
     if (modo === 'objetos') { r.objetos.push({ texto: l }); continue; }
     if (modo === 'veiculo') { r.veiculos.push(analisarVeiculo(l, 'rotulo')); modo = null; continue; }
     if (modo === 'pessoa' && papelAtual) {
+      // bloco em linhas: NOME ⏎ CPF ⏎ nascimento ⏎ endereço — completa a pessoa atual
+      if (pessoaAtual && completarPessoa(pessoaAtual, l)) continue;
       const p = { papel: papelAtual.papel, rotulo: papelAtual.rotulo, ...analisarPessoaTexto(l) };
       if (p.nome || p.cpf) { r.pessoas.push(p); pessoaAtual = p; }
       continue;
     }
-    // cabeçalho sem rótulo: "35º BPM - 2º PELOTÃO"
-    if (i < 6 && /\b\d+\s*[ºo°]?\s*BPM\b/i.test(l) && !r.campos.unidade) {
-      r.campos.unidade = l;
-      const pel = l.match(/\b\d+\s*[ºo°]?\s*(?:PEL(?:OT[AÃ]O)?|CIA)\b[^,;-]*/i);
-      if (pel) r.campos.pelotao = pel[0].trim();
-      continue;
-    }
     r.naoReconhecido.push(l);
   }
+  liberarPendente(null);
+  if (cabecalho.length) r.avisos.push(`Cabeçalho do relatório (${cabecalho.length} linha${cabecalho.length > 1 ? 's' : ''}, comando/unidade) não foi aplicado: a unidade vem das configurações.`);
+
+  // rodapé institucional no fim do histórico (ex.: "CPAI/9 - Guardião do Leste Maranhense")
+  const linhasRodape = new Set(String(rodape || '').split('\n').map((x) => chave(limparLinha(x))).filter(Boolean));
+  while (historico.length && (!historico[historico.length - 1] || RODAPE.test(historico[historico.length - 1]) || linhasRodape.has(chave(historico[historico.length - 1])))) historico.pop();
 
   // histórico: preserva o texto (apenas remove a formatação do WhatsApp)
   while (historico.length && !historico[historico.length - 1]) historico.pop();
@@ -435,6 +504,7 @@ export function analisar(textoOriginal, { municipiosConhecidos = [] } = {}) {
       r.conflitos.push(`Mesmo nome com grafias diferentes: "${nomes[a]}" e "${nomes[b]}".`);
     }
   }
+  corrigirSinalCoordenadas(r);
   if (r.campos.local_municipioIncerto) r.avisos.push(`Município "${r.campos.local_municipio}" deduzido do fim do endereço; confirme.`);
   return r;
 }
