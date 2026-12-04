@@ -397,7 +397,7 @@ async function analisarImport() {
   if (!texto) { toast('Cole o relatório primeiro.'); return; }
   const imp = await import('./importador.js');
   const base = estado || E.ocorrenciaVazia(prefs);
-  ui.analise = imp.analisar(texto, { municipiosConhecidos: municipiosConhecidos() });
+  ui.analise = imp.analisar(texto, { municipiosConhecidos: municipiosConhecidos(), rodape: prefs.relatorioRodape });
   ui.itensRev = imp.montarRevisao(base, ui.analise);
   ui.pendImport = imp.pendenciasImportacao(ui.analise);
   irPara('revisao');

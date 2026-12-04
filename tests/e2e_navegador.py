@@ -274,7 +274,7 @@ def main():
         checar('E-1' in pg.inner_text('[data-gerar="fichas"]'), 'botão de fichas mostra quais fichas sairão')
         pg.get_by_role('button', name=re.compile('Gerar relatório do WhatsApp')).click()
         rel_zap = pg.input_value('#texto-relatorio')
-        checar('*B.O:* 001/2026' in rel_zap and '*HISTÓRICO:*' in rel_zap and '*EQUIPE:*' in rel_zap, 'relatório do WhatsApp gerado no padrão do grupo')
+        checar('*B.O*: 001/2026' in rel_zap and '*HISTÓRICO:*' in rel_zap and '*EQUIPE:*' in rel_zap, 'relatório do WhatsApp gerado no padrão do grupo')
         checar(pg.get_by_role('button', name='Copiar texto').count() == 1, 'relatório: botão “Copiar texto”')
         pg.screenshot(path=f'{SAIDA}/ui_relatorio_whatsapp.png', full_page=True)
         for tipo, nome_btn in [('conjunto', 'Gerar tudo'), ('bo', None)]:

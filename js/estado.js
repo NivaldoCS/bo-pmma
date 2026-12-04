@@ -1,5 +1,6 @@
 // Modelo de dados da ocorrência, configurações da unidade e armazenamento.
 // Nenhum dado sai do aparelho. Por padrão tudo fica em sessionStorage.
+import { CABECALHO_PADRAO, RODAPE_PADRAO } from './relatorio.js';
 
 export const VERSAO_FORMATO = 1;
 export const TIPO_ARQUIVO = 'pmma-bo-rascunho';
@@ -23,6 +24,8 @@ export function preferenciasPadrao() {
     uf: 'MA',
     cep: '',
     integrantes: [], // {id, posto, matricula, nome}
+    relatorioCabecalho: CABECALHO_PADRAO, // relatório do WhatsApp: linhas do comando (mudam com o tempo)
+    relatorioRodape: RODAPE_PADRAO,
   };
 }
 
