@@ -3,6 +3,7 @@ import { obter } from './estado.js';
 import { alertaFormato } from './mascaras.js';
 import { avaliarCampoMulti, avaliarLinhas } from './layout.js';
 import * as OP from './opcoes.js';
+import { gerarRelatorioWhatsApp } from './relatorio.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -84,6 +85,7 @@ const ICONES = {
   trocar: '<path d="M7 7h12l-3-3M17 17H5l3 3"/>',
   pasta: '<path d="M3 7h6l2 2h10v10H3z"/>',
   continuar: '<path d="M5 12h12M13 7l5 5-5 5"/>',
+  conversa: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   pessoas: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.1c2.6.3 4.5 2.6 4.5 5.4"/>',
   pilha: '<path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>',
   cadeado: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
@@ -493,6 +495,26 @@ function botoesGerar() {
     ${botao('bo', 'cor-bo', 'documento', 'Gerar somente o BO', 'Boletim de ocorrência')}
     ${botao('fichas', 'cor-fichas', 'pessoas', 'Gerar envolvidos e veículos', listaFichas, !fichas.length)}
     ${botao('conjunto', 'cor-tudo', 'pilha', 'Gerar tudo', `BO${fichas.length ? ` + ${fichas.length} ficha${fichas.length > 1 ? 's' : ''}` : ''} em um único PDF`)}
+    <button type="button" class="botao-gerar cor-zap" data-acao="gerar-relatorio" aria-expanded="${!!UI.mostrarRelatorio}" aria-controls="painel-relatorio">
+      <span class="icone">${icone('conversa')}</span>
+      <span class="texto"><strong>Gerar relatório do WhatsApp</strong><small>Texto no padrão do grupo, para copiar ou compartilhar</small></span>
+    </button>
+  </div>
+  ${UI.mostrarRelatorio ? painelRelatorio() : ''}`;
+}
+
+function painelRelatorio() {
+  const texto = gerarRelatorioWhatsApp(EST, PREFS);
+  return `<div class="cartao painel-relatorio" id="painel-relatorio">
+    <h3>Relatório do WhatsApp</h3>
+    <p class="suave">Gerado com os dados atuais do BO. Você pode ajustar o texto aqui antes de copiar; o ajuste não altera o BO.</p>
+    <label class="campo"><span>Texto do relatório</span>
+      <textarea id="texto-relatorio" class="historico" rows="14" spellcheck="false" autocomplete="off">${esc(texto)}</textarea></label>
+    <div class="acoes">
+      <button type="button" class="btn primario" data-acao="copiar-relatorio">Copiar texto</button>
+      ${typeof navigator !== 'undefined' && navigator.share ? '<button type="button" class="btn" data-acao="compartilhar-relatorio">Compartilhar…</button>' : ''}
+    </div>
+    <p class="suave">No WhatsApp, cole no grupo ou na conversa. O texto contém dados pessoais: confira o destinatário.</p>
   </div>`;
 }
 

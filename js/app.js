@@ -15,7 +15,7 @@ const ui = {
   tela: 'inicio', etapa: 1, importTexto: '', analise: null, itensRev: null, pendImport: null,
   abertos: new Set(), fechados: new Set(), modo: 'editavel', resultado: null, salvarAparelho: E.salvarNoAparelhoAtivo(),
   novoRegistro: null, sugestaoHistorico: null, telaAnterior: 'inicio',
-  verEtapas: false, verRascunho: false, naturezas: 1, tema: (window.temaBO && window.temaBO.atual()) || 'escuro',
+  verEtapas: false, verRascunho: false, naturezas: 1, mostrarRelatorio: false, tema: (window.temaBO && window.temaBO.atual()) || 'escuro',
   salvarPermuta: P.salvarPermutaNoAparelhoAtivo(), permutaResultado: null,
 };
 let pdfPermuta = null; // { blob, url, nome } — só na memória
@@ -275,6 +275,25 @@ async function acao(nome, d) {
       agendarSalvar(); render({ manterRolagem: true }); break;
     }
     case 'corrigir': corrigir(+d.indice); break;
+    case 'gerar-relatorio':
+      ui.mostrarRelatorio = !ui.mostrarRelatorio;
+      render({ manterRolagem: true });
+      if (ui.mostrarRelatorio) { const p = document.getElementById('painel-relatorio'); if (p) p.scrollIntoView({ block: 'start' }); }
+      break;
+    case 'copiar-relatorio': {
+      const ta = document.getElementById('texto-relatorio');
+      if (!ta) break;
+      try { await navigator.clipboard.writeText(ta.value); toast('Relatório copiado. Cole no WhatsApp.'); } catch {
+        ta.focus(); ta.select(); toast('Texto selecionado. Toque em “Copiar” no menu.');
+      }
+      break;
+    }
+    case 'compartilhar-relatorio': {
+      const ta = document.getElementById('texto-relatorio');
+      if (!ta) break;
+      try { await navigator.share({ text: ta.value }); } catch (err) { if (err && err.name !== 'AbortError') toast('Compartilhamento indisponível. Use “Copiar texto”.'); }
+      break;
+    }
     case 'retomar-rascunho': {
       const r = E.rascunhoNoAparelho();
       if (r) { estado = r; novaSessaoUi(); salvarAgora(); irPara('etapa', { etapa: 1 }); toast('Rascunho retomado.'); }
@@ -354,7 +373,7 @@ async function acao(nome, d) {
 
 function garantirEstadoParaImport() { /* a ocorrência só é criada ao aplicar */ }
 
-function novaSessaoUi() { ui.naturezas = 1; ui.verEtapas = false; ui.verRascunho = false; ui.etapa = 1; }
+function novaSessaoUi() { ui.mostrarRelatorio = false; ui.naturezas = 1; ui.verEtapas = false; ui.verRascunho = false; ui.etapa = 1; }
 
 // Leva ao campo de uma pendência: abre a etapa e as seções necessárias, rola e destaca.
 function corrigir(k) {
