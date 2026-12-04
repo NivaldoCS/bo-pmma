@@ -16,7 +16,7 @@ Site estático para preencher, pelo celular ou pelo computador:
 3. Na importação, revise o que foi identificado e marque o que deve ser aplicado. Divergências (nomes, datas) e pendências aparecem nessa revisão.
 4. Confira e complete as 6 etapas: Ocorrência · Local e ambiente · Envolvidos · Veículos e objetos · Histórico e providências · EQUIPE e revisão. O topo mostra “Etapa X de 6”; **Ver etapas** permite pular para qualquer uma, e **Rascunho** mostra se os dados estão “Somente nesta aba” ou “Salvo neste aparelho”.
 5. Na etapa 1, comece com um campo **Natureza do fato** e use **+ Adicionar outra natureza** (até 3, o limite do modelo).
-6. Na etapa 6, as pendências aparecem agrupadas por seção, cada uma com **Corrigir**, que leva direto ao campo. Escolha o formato (**PDF editável** ou **cópia final para impressão**) e toque em **Gerar BO** no rodapé. Fichas de envolvidos e veículos e o conjunto completo ficam em **Outros documentos**. Campos em branco não impedem a geração.
+6. Na etapa 6, as pendências aparecem agrupadas por seção, cada uma com **Corrigir**, que leva direto ao campo. Escolha o formato (**PDF editável** ou **cópia final para impressão**) e toque em **Gerar BO** no rodapé. Em **O que gerar** há quatro botões: **Gerar somente o BO**, **Gerar envolvidos e veículos**, **Gerar tudo** (BO + fichas em um PDF) e **Gerar relatório do WhatsApp** (texto no padrão do grupo, com **Copiar texto** e **Compartilhar**; o mesmo padrão que a importação lê, então pode ser importado de volta). Campos em branco não impedem a geração.
 
 **Aparência:** na engrenagem do topo, escolha **Claro** (melhor sob sol forte), **Escuro** (padrão, para a noite) ou **Sistema** (segue o aparelho). A escolha fica guardada neste navegador.
 
